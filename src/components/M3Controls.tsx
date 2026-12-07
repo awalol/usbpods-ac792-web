@@ -1,4 +1,9 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { Icon } from "./Icon";
 
 /* ---------- M3 Button ---------- */
@@ -211,14 +216,17 @@ export function Dialog({
   actions,
   onClose,
 }: DialogProps) {
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") onCloseRef.current();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -253,27 +261,39 @@ export function Dialog({
 
 /* ---------- M3 Snackbar ---------- */
 interface SnackbarProps {
+  noticeId?: number;
   message: string | null;
   severity?: "info" | "error";
+  durationMs?: number;
   onDismiss: () => void;
 }
 
 export function Snackbar({
+  noticeId,
   message,
   severity = "info",
+  durationMs,
   onDismiss,
 }: SnackbarProps) {
+  const onDismissRef = useRef(onDismiss);
+  onDismissRef.current = onDismiss;
+
+  const timeoutMs = durationMs ?? (severity === "error" ? 6000 : 4000);
+
   useEffect(() => {
     if (!message) return;
-    const timer = setTimeout(onDismiss, severity === "error" ? 6500 : 4200);
-    return () => clearTimeout(timer);
-  }, [message, severity, onDismiss]);
+    const timer = window.setTimeout(() => {
+      onDismissRef.current();
+    }, timeoutMs);
+    return () => window.clearTimeout(timer);
+  }, [noticeId, message, timeoutMs]);
 
   if (!message) return null;
 
   return (
     <div className="md-snackbar-host" role="status" aria-live="polite">
       <div
+        key={noticeId ?? message}
         className={`md-snackbar ${
           severity === "error" ? "md-snackbar--error" : ""
         }`}
@@ -282,7 +302,7 @@ export function Snackbar({
         <button
           type="button"
           className="md-snackbar__action"
-          onClick={onDismiss}
+          onClick={() => onDismissRef.current()}
         >
           关闭
         </button>

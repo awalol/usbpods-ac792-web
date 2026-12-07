@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { AppShell, type NavTab } from "./components/AppShell";
 import { AudioSection } from "./components/AudioSection";
 import { DevicesSection } from "./components/DevicesSection";
@@ -12,6 +12,9 @@ import { ThemeProvider } from "./theme/ThemeContext";
 function ConfiguratorApp() {
   const { state, controller } = useDevice();
   const [activeTab, setActiveTab] = useState<NavTab>("overview");
+  const handleDismissNotice = useCallback(() => {
+    controller.dismissNotice();
+  }, [controller]);
 
   return (
     <AppShell
@@ -70,9 +73,10 @@ function ConfiguratorApp() {
       )}
 
       <Snackbar
+        noticeId={state.notice?.id}
         message={state.notice?.text ?? null}
         severity={state.notice?.severity}
-        onDismiss={() => controller.dismissNotice()}
+        onDismiss={handleDismissNotice}
       />
     </AppShell>
   );
