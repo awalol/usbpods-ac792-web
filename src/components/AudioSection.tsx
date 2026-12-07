@@ -118,7 +118,7 @@ export function AudioSection({
                 }}
               />
               <span className="md-list-item__supporting">
-                断开耳机后重连生效。受耳机能力或蓝牙射频链路影响，实际码率可能低于目标值（可在「概览」查看实时码率）。
+                使用支持自动重连的固件时，更改目标码率会短暂中断当前 LHDC V5 连接并重连耳机；SBC 连接不受影响。实际码率可在「概览」查看。
               </span>
             </div>
           )}
