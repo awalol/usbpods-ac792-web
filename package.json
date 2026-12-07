@@ -1,0 +1,33 @@
+{
+  "name": "usbpods-ac792-web",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Material Design 3 WebHID/WebUSB configurator for USBPods AC7925BE",
+  "type": "module",
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 8765",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 8765",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource/roboto": "^5.2.5",
+    "@fontsource/roboto-mono": "^5.2.5",
+    "@material/material-color-utilities": "^0.3.0",
+    "material-symbols": "^0.50.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/w3c-web-hid": "^1.0.7",
+    "@types/w3c-web-usb": "^1.0.13",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0",
+    "vitest": "^3.2.0"
+  }
+}

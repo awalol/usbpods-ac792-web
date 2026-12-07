@@ -1,0 +1,104 @@
+export const VID: number;
+export const PID: number;
+export const codecNames: readonly string[];
+export const LHDC_RATE_OP: number;
+export const lhdcRates: Readonly<Record<number, number>>;
+export const results: readonly string[];
+export const reports: Readonly<Record<number, number>>;
+export const reasons: readonly string[];
+
+export interface StatusReport {
+  connected: boolean;
+  streaming: boolean;
+  connecting: boolean;
+  scanning: boolean;
+  slot: number;
+  codec: number;
+  boot: boolean;
+  uac: 1 | 2;
+  usbRate: number;
+  usbBits: number;
+  mode: number;
+  volume: number;
+  button: number;
+  disabled: number;
+  peer: string;
+}
+
+export interface DetailReport {
+  result: number;
+  op: number;
+  preference: number;
+  supported: number;
+  disabled: number;
+  actual: number;
+  flags: number;
+  rate: number;
+  bits: number;
+  bitrate: number;
+  generation: number;
+  packets: number;
+  busy: number;
+  overflow: number;
+  revision: number;
+  saved: number;
+  token: number;
+  queued: number;
+  fallback: boolean;
+  nativeResult: number;
+  channels: number;
+  mode: number;
+  bitpool: number;
+  nchannels: number;
+  blocks: number;
+  subbands: number;
+  allocation: number;
+  frameSamples: number;
+  negotiationPreference: number;
+  timeout: boolean;
+  attempts: number;
+  encrypted: boolean;
+  lhdcRate: number;
+  lhdcMaxRate: number;
+}
+
+export interface SlotEntry {
+  slot: number;
+  valid: boolean;
+  address: string;
+  name: string;
+}
+
+export interface ScanEntry {
+  index: number;
+  address: string;
+  rssi: number;
+  name: string;
+}
+
+export interface DeviceTransport {
+  raw: HIDDevice | USBDevice;
+  open(): Promise<void>;
+  get(id: number): Promise<DataView>;
+  set(data: Uint8Array): Promise<void>;
+  close(): Promise<void>;
+}
+
+export function command(
+  op: number,
+  value?: number,
+  extra?: number,
+  token?: number,
+  sessionTag?: number,
+): Uint8Array;
+
+export function hidPayload(id: number, data: ArrayBufferView): DataView;
+export function text(d: DataView, offset: number, size: number): string;
+export function address(d: DataView, offset: number): string;
+export function status(data: ArrayBufferView): StatusReport;
+export function detail(data: ArrayBufferView): DetailReport;
+export function codecParameters(detail: DetailReport): string;
+export function slots(data: ArrayBufferView): SlotEntry[];
+export function scan(data: ArrayBufferView): ScanEntry[];
+export function hidTransport(device: HIDDevice): DeviceTransport;
+export function usbTransport(device: USBDevice): DeviceTransport;

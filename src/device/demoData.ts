@@ -1,0 +1,325 @@
+import {
+  LHDC_RATE_OP,
+  lhdcRates,
+  type DeviceTransport,
+} from "../../protocol.mjs";
+import { OP } from "./types";
+
+interface DemoSlot {
+  valid: boolean;
+  addr: [number, number, number, number, number, number];
+  name: string;
+}
+
+function writeString(buf: Uint8Array, offset: number, maxLen: number, str: string): void {
+  const encoded = new TextEncoder().encode(str);
+  const len = Math.min(encoded.length, maxLen - 1);
+  buf.set(encoded.subarray(0, len), offset);
+}
+
+/**
+ * Binary-accurate AC7925BE mock transport for offline UI preview and tests.
+ * Speaks the exact same HID/WebUSB report wire format parsed by protocol.mjs.
+ */
+export function createDemoTransport(): DeviceTransport {
+  let opened = false;
+  let connected = true;
+  let streaming = true;
+  let scanning = false;
+  let slot = 1;
+  let boot = true;
+  let connMode = 1;
+  let volume = 72;
+  let buttonMode = 3;
+  let preference = 5;
+  let negotiationPreference = 5;
+  let actual = 5;
+  let lhdcRate = 5; // 1000 kbps
+  let revision = 3;
+  let saved = 3;
+  let lastOp = 0;
+  let lastToken = 0;
+  let lastResult = 0;
+  let packets = 14820;
+
+  const slotData: [DemoSlot, DemoSlot] = [
+    { valid: true, addr: [0x24, 0x71, 0x52, 0xaa, 0x18, 0x09], name: "MOONDROP EDGE 2" },
+    { valid: true, addr: [0x8c, 0xde, 0x52, 0x3b, 0x77, 0x10], name: "Nothing Ear (2024)" },
+  ];
+
+  let scanResults: Array<{
+    addr: [number, number, number, number, number, number];
+    rssi: number;
+    name: string;
+  }> = [
+    { addr: [0x24, 0x71, 0x52, 0xaa, 0x18, 0x09], rssi: -34, name: "MOONDROP EDGE 2" },
+    { addr: [0x94, 0xdb, 0x56, 0x22, 0xc0, 0x4f], rssi: -58, name: "Sony WH-1000XM5" },
+    { addr: [0xe0, 0x9d, 0xfa, 0x11, 0x45, 0x82], rssi: -69, name: "Edifier NeoBuds Pro 2" },
+  ];
+
+  const activeSlot = () => slotData[slot - 1];
+
+  const buildReport = (id: number): DataView => {
+    if (id === 12) {
+      const buf = new Uint8Array(16);
+      buf[0] = 1;
+      buf[1] = 3;
+      buf[2] = 3;
+      buf[4] = 0x20;
+      buf[5] = 0xc0;
+      buf[6] = 0x01;
+      return new DataView(buf.buffer);
+    }
+
+    if (id === 4) {
+      const buf = new Uint8Array(16);
+      const view = new DataView(buf.buffer);
+      view.setUint16(0, 3, true);
+      writeString(buf, 2, 14, "AC7925BE-5");
+      return view;
+    }
+
+    if (id === 3) {
+      const buf = new Uint8Array(40);
+      const view = new DataView(buf.buffer);
+      buf[0] = 1;
+      buf[1] =
+        (connected ? 1 : 0) |
+        (connected && streaming ? 2 : 0) |
+        (scanning ? 32 : 0);
+      buf[2] = 127;
+      buf[3] = slot;
+      buf[7] = connected ? actual : 0;
+      buf[8] = 0xff;
+      buf[9] = (boot ? 1 : 0) | 16 | 4 | 64; // UAC1
+      buf[10] = connMode;
+      buf[11] = volume;
+      // 96 kHz, 24-bit USB PCM format
+      view.setUint32(12, 96000 | (24 << 20), true);
+      buf[18] = buttonMode;
+      const kbps = actual === 5 ? lhdcRates[lhdcRate] : 357;
+      view.setUint16(28, connected ? kbps : 0, true);
+      if (connected && activeSlot().valid) {
+        buf.set(activeSlot().addr, 32);
+      }
+      return view;
+    }
+
+    if (id === 13) {
+      if (connected && streaming) {
+        packets += 120;
+      }
+      const buf = new Uint8Array(64);
+      const view = new DataView(buf.buffer);
+      buf[0] = 1;
+      buf[1] = lastResult;
+      buf[2] = lastOp;
+      buf[3] = preference;
+      buf[4] = (1 << 1) | (1 << 5); // SBC + LHDC V5 supported
+      buf[5] = 0;
+      buf[6] = connected ? actual : 0;
+      buf[7] =
+        (connected ? 1 : 0) |
+        (connected && streaming ? 2 : 0) |
+        (scanning ? 8 : 0) |
+        (connected ? 32 : 0) |
+        64 | // BT ready
+        (connected && actual === 5 ? 128 : 0); // 24-bit on LHDC V5
+      view.setUint32(8, connected ? (actual === 5 ? 96000 : 48000) : 0, true);
+      const bitrate = actual === 5 ? lhdcRates[lhdcRate] * 1000 : 357000;
+      view.setUint32(12, connected ? bitrate : 0, true);
+      view.setUint32(16, 4, true);
+      view.setUint32(20, packets, true);
+      view.setUint32(24, 0, true);
+      view.setUint32(28, 0, true);
+      view.setUint32(32, revision, true);
+      view.setUint32(36, saved, true);
+      view.setUint16(40, lastToken, true);
+      buf[42] = 0;
+      buf[43] =
+        negotiationPreference !== 0 && negotiationPreference !== actual ? 1 : 0;
+      view.setInt32(44, 0, true);
+      view.setUint16(48, connected ? 0x05 : 0x00, true);
+      buf[50] = 3; // Joint Stereo
+      buf[51] = 53;
+      buf[52] = 2;
+      buf[53] = 16;
+      buf[54] = 8;
+      buf[55] = 0;
+      view.setUint16(56, actual === 5 ? 480 : 128, true);
+      buf[58] = negotiationPreference;
+      buf[59] = 0;
+      buf[60] = 1;
+      buf[61] = connected ? 1 : 0;
+      buf[62] = lhdcRate;
+      buf[63] = 5;
+      return view;
+    }
+
+    if (id === 5) {
+      const buf = new Uint8Array(80);
+      buf[0] = slot;
+      slotData.forEach((entry, i) => {
+        const o = 1 + i * 39;
+        buf[o] = entry.valid ? 1 : 0;
+        if (entry.valid) {
+          buf.set(entry.addr, o + 1);
+          writeString(buf, o + 7, 32, entry.name);
+        }
+      });
+      return new DataView(buf.buffer);
+    }
+
+    if (id === 6) {
+      const buf = new Uint8Array(126);
+      buf[0] = scanResults.length;
+      scanResults.forEach((entry, i) => {
+        const o = 1 + i * 31;
+        buf.set(entry.addr, o);
+        buf[o + 6] = entry.rssi & 0xff;
+        writeString(buf, o + 7, 24, entry.name);
+      });
+      return new DataView(buf.buffer);
+    }
+
+    throw new Error(`Unsupported report ID ${id}`);
+  };
+
+  return {
+    raw: { productName: "USBPods AC7925BE (Demo)" } as unknown as HIDDevice,
+    async open() {
+      opened = true;
+    },
+    async get(id: number) {
+      if (!opened) throw new Error("Demo device is closed");
+      return buildReport(id);
+    },
+    async set(data: Uint8Array) {
+      if (!opened) throw new Error("Demo device is closed");
+      const op = data[0];
+      const value = data[1];
+      const extra = data[2];
+      lastOp = op;
+      lastToken = data[6] | (data[7] << 8);
+      lastResult = 0;
+
+      switch (op) {
+        case OP.CONNECT:
+          connected = activeSlot().valid;
+          scanning = false;
+          negotiationPreference = preference;
+          actual = preference === 1 ? 1 : 5;
+          break;
+        case OP.DISCONNECT:
+          connected = false;
+          streaming = false;
+          break;
+        case OP.CONNECT_SLOT:
+          if (value === 1 || value === 2) {
+            slot = value;
+            connected = activeSlot().valid;
+            scanning = false;
+            negotiationPreference = preference;
+            actual = preference === 1 ? 1 : 5;
+          }
+          break;
+        case OP.MEDIA_KEY:
+          if (value === 1 && connected) {
+            streaming = !streaming;
+          }
+          break;
+        case OP.SELECT_SLOT:
+          if (value === 1 || value === 2) {
+            slot = value;
+            revision++;
+          }
+          break;
+        case OP.SWAP_SLOTS: {
+          const tmp = slotData[0];
+          slotData[0] = slotData[1];
+          slotData[1] = tmp;
+          revision++;
+          break;
+        }
+        case OP.CLEAR_SLOT:
+          if (value === 1 || value === 2) {
+            slotData[value - 1] = { valid: false, addr: [0, 0, 0, 0, 0, 0], name: "" };
+            if (slot === value) {
+              connected = false;
+              streaming = false;
+            }
+            revision++;
+          }
+          break;
+        case OP.SCAN:
+          scanning = true;
+          connected = false;
+          streaming = false;
+          setTimeout(() => {
+            scanning = false;
+          }, 1500);
+          break;
+        case OP.PAIR_SCAN_RESULT:
+          if (scanResults[value]) {
+            const pick = scanResults[value];
+            slotData[slot - 1] = { valid: true, addr: [...pick.addr], name: pick.name };
+            connected = true;
+            streaming = true;
+            scanning = false;
+            revision++;
+          }
+          break;
+        case OP.AUTO_PAIR:
+          if (scanResults[0]) {
+            slotData[slot - 1] = {
+              valid: true,
+              addr: [...scanResults[0].addr],
+              name: scanResults[0].name,
+            };
+            connected = true;
+            streaming = true;
+            scanning = false;
+            revision++;
+          }
+          break;
+        case OP.BOOT_CONNECT:
+          boot = extra === 1;
+          revision++;
+          break;
+        case OP.CONN_MODE:
+          connMode = value;
+          revision++;
+          break;
+        case OP.USB_VOLUME:
+          volume = Math.max(0, Math.min(100, value));
+          revision++;
+          break;
+        case OP.BUTTON_MODE:
+          buttonMode = value;
+          revision++;
+          break;
+        case OP.CODEC_PREF:
+          preference = value;
+          revision++;
+          break;
+        case LHDC_RATE_OP:
+          if (lhdcRates[value]) {
+            lhdcRate = value;
+            revision++;
+            saved = revision;
+          }
+          break;
+        case OP.SAVE:
+          saved = revision;
+          break;
+        case OP.UPGRADE:
+          break;
+        default:
+          lastResult = 3;
+      }
+    },
+    async close() {
+      opened = false;
+    },
+  };
+}
