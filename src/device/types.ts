@@ -10,6 +10,7 @@ export type TransportKind = "hid" | "usb" | "demo";
 export interface FirmwareVersion {
   firmware: string;
   protocol: number;
+  temperatureDeviceId: string | null;
 }
 
 export interface DeviceSnapshot {

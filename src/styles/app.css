@@ -393,6 +393,45 @@
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.md-dialog:has(.temperature-calibration) {
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+}
+
+.temperature-calibration {
+  display: grid;
+  gap: 12px;
+}
+
+.temperature-calibration p {
+  margin: 0;
+}
+
+.temperature-calibration__point {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.temperature-calibration__point label {
+  display: grid;
+  flex: 1 1 130px;
+  min-width: 0;
+  gap: 4px;
+}
+
+.temperature-calibration__point input {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font: inherit;
+}
+
 /* ---------- Media Transport Strip ---------- */
 .transport-strip {
   display: flex;

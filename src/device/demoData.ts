@@ -97,6 +97,7 @@ export function createDemoTransport(): DeviceTransport {
       // 96 kHz, 24-bit USB PCM format
       view.setUint32(12, 96000 | (24 << 20), true);
       buf[18] = buttonMode;
+      view.setUint16(24, 628, true);
       const kbps = actual === 5 ? lhdcRates[lhdcRate] : 357;
       view.setUint16(28, connected ? kbps : 0, true);
       if (connected && activeSlot().valid) {

@@ -9,10 +9,12 @@ import {
 import { Icon } from "./Icon";
 import { Button, IconButton, LinearProgress, StatusChip } from "./M3Controls";
 import type { NavTab } from "./AppShell";
+import { CoreTemperatureTile } from "./CoreTemperatureTile";
 
 interface OverviewSectionProps {
   snapshot: DeviceSnapshot;
   busy: boolean;
+  demo: boolean;
   controller: DeviceController;
   onNavigate: (tab: NavTab) => void;
 }
@@ -20,6 +22,7 @@ interface OverviewSectionProps {
 export function OverviewSection({
   snapshot,
   busy,
+  demo,
   controller,
   onNavigate,
 }: OverviewSectionProps) {
@@ -147,6 +150,13 @@ export function OverviewSection({
                 : `待保存 (${x.saved}/${x.revision})`}
             </span>
           </div>
+
+          <CoreTemperatureTile
+            key={demo ? "demo" : snapshot.version.temperatureDeviceId}
+            mv={d.coreTemperatureSensorMv}
+            deviceId={snapshot.version.temperatureDeviceId}
+            demo={demo}
+          />
         </div>
 
         {/* Media HID Transport Strip */}

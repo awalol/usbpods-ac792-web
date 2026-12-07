@@ -10,10 +10,12 @@ import {
   StatusChip,
   Switch,
 } from "./M3Controls";
+import { TemperatureCalibrationSettings } from "./TemperatureCalibrationSettings";
 
 interface SystemSectionProps {
   snapshot: DeviceSnapshot;
   busy: boolean;
+  demo: boolean;
   controller: DeviceController;
 }
 
@@ -23,9 +25,11 @@ const FLASH_COMMAND =
 export function SystemSection({
   snapshot,
   busy,
+  demo,
   controller,
 }: SystemSectionProps) {
   const { status: d, detail: x } = snapshot;
+  const temperatureDeviceId = snapshot.version.temperatureDeviceId;
 
   const [draggingVolume, setDraggingVolume] = useState<number | null>(null);
   const [upgradeDialogOpen, setUpgradeDialogOpen] = useState(false);
@@ -259,6 +263,14 @@ export function SystemSection({
           </Button>
         </div>
       </section>
+
+      {!demo && (temperatureDeviceId || d.coreTemperatureSensorMv !== null) && (
+        <TemperatureCalibrationSettings
+          key={temperatureDeviceId}
+          mv={d.coreTemperatureSensorMv}
+          deviceId={temperatureDeviceId}
+        />
+      )}
 
       {/* Firmware Upgrade Card */}
       <section className="md-card md-card--outlined">

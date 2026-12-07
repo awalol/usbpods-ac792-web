@@ -39,12 +39,19 @@ export function text(d, offset, size) {
 export function address(d, offset) {
   return Array.from({length:6},(_,i)=>d.getUint8(offset+i).toString(16).padStart(2,"0")).join(":");
 }
+export function temperatureDeviceId(data) {
+  const d = view(data,16);
+  const bytes = new Uint8Array(d.buffer,d.byteOffset+8,8);
+  if (bytes.every(byte => byte === 0) || bytes.every(byte => byte === 255)) return null;
+  return Array.from(bytes, byte => byte.toString(16).padStart(2,"0")).join("");
+}
 export function status(data) {
   const d=view(data,40), f=d.getUint8(1), us=d.getUint8(9);
   const usbFormat=d.getUint32(12,true);
   return {connected:!!(f&1),streaming:!!(f&2),connecting:!!(f&4),scanning:!!(f&32),
     slot:d.getUint8(3),codec:d.getUint8(7),boot:!!(us&1),uac:us&4?1:2,
     usbRate:usbFormat&0xfffff,usbBits:usbFormat>>>20,
+    coreTemperatureSensorMv:d.getUint16(24,true)||null,
     mode:d.getUint8(10),volume:d.getUint8(11),button:d.getUint8(18),
     disabled:d.getUint8(30),peer:address(d,32)};
 }

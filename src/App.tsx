@@ -44,6 +44,7 @@ function ConfiguratorApp() {
             <OverviewSection
               snapshot={state.snapshot}
               busy={state.busy}
+              demo={state.transportKind === "demo"}
               controller={controller}
               onNavigate={setActiveTab}
             />
@@ -66,6 +67,7 @@ function ConfiguratorApp() {
             <SystemSection
               snapshot={state.snapshot}
               busy={state.busy}
+              demo={state.transportKind === "demo"}
               controller={controller}
             />
           )}

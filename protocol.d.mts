@@ -18,12 +18,15 @@ export interface StatusReport {
   uac: 1 | 2;
   usbRate: number;
   usbBits: number;
+  coreTemperatureSensorMv: number | null;
   mode: number;
   volume: number;
   button: number;
   disabled: number;
   peer: string;
 }
+
+export function temperatureDeviceId(data: DataView | Uint8Array): string | null;
 
 export interface DetailReport {
   result: number;

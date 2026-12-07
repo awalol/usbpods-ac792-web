@@ -8,6 +8,7 @@ import {
   scan,
   slots,
   status,
+  temperatureDeviceId,
   text,
   usbTransport,
   type DetailReport,
@@ -221,6 +222,7 @@ export class DeviceController {
       const firmwareVersion = {
         firmware: text(versionView, 2, 14),
         protocol: versionView.getUint16(0, true),
+        temperatureDeviceId: temperatureDeviceId(caps),
       };
       if (generation !== this.session) return false;
 

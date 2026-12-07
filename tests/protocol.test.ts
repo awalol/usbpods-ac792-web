@@ -9,6 +9,7 @@ import {
   scan,
   slots,
   status,
+  temperatureDeviceId,
 } from "../protocol.mjs";
 
 describe("AC7925BE wire protocol", () => {
@@ -57,6 +58,22 @@ describe("AC7925BE wire protocol", () => {
     wrapped[5 + 1 + 3] = 1; // slot 1
     const payload = hidPayload(3, new DataView(wrapped.buffer, 5, 242));
     expect(status(payload).slot).toBe(1);
+  });
+
+  it("decodes the VTEMP voltage and accepts old status reports", () => {
+    const report = new DataView(new ArrayBuffer(40));
+    expect(status(report).coreTemperatureSensorMv).toBeNull();
+    report.setUint16(24, 625, true);
+    expect(status(report).coreTemperatureSensorMv).toBe(625);
+  });
+
+  it("decodes the calibration device ID and ignores missing flash IDs", () => {
+    const caps = new Uint8Array(16);
+    expect(temperatureDeviceId(caps)).toBeNull();
+    caps.fill(255, 8);
+    expect(temperatureDeviceId(caps)).toBeNull();
+    caps.set([0, 3, 6, 9, 12, 15, 18, 21], 8);
+    expect(temperatureDeviceId(caps)).toBe("000306090c0f1215");
   });
 
   it("rejects out-of-bounds scan counts and malformed slots length", () => {
