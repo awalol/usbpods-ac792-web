@@ -56,7 +56,7 @@ export function DisconnectedView({
         <div>
           <h2 className="welcome-hero__title">连接 USBPods AC7925BE</h2>
           <p className="welcome-hero__desc">
-            通过 WebHID 或 WebUSB 实时配置蓝牙耳机槽位、LHDC V5 / SBC
+            通过 WebHID 或 WebUSB 实时配置蓝牙耳机槽位、LDAC / LHDC V5 / SBC
             编码偏好、USB 软件音量与硬件按键。配置过程中 USB 音频输出可持续正常播放。
           </p>
         </div>
@@ -107,7 +107,7 @@ export function DisconnectedView({
               name="high_quality"
               style={{ color: "var(--md-sys-color-primary)" }}
             />
-            <div className="welcome-feature__title">LHDC V5 与 SBC</div>
+            <div className="welcome-feature__title">LDAC、LHDC V5 与 SBC</div>
             <div className="welcome-feature__text">
               独立显示偏好、本次协商与实际码率，支持最高 1000 kbps 目标码率。
             </div>

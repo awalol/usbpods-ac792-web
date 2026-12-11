@@ -2,6 +2,11 @@ import {
   codecNames,
   LHDC_RATE_OP,
   lhdcRates,
+  LDAC_MODE_OP,
+  LDAC_QUALITY_OP,
+  ldacRateProfiles,
+  ldacBitrateKbps,
+  LHDC_MODE_OP,
   reasons,
 } from "../../protocol.mjs";
 import type { DeviceController } from "../device/deviceController";
@@ -21,12 +26,51 @@ export function AudioSection({
   controller,
 }: AudioSectionProps) {
   const { detail: x } = snapshot;
+  const s = snapshot.status;
+  const ldacRate = x.actual === 3 ? x.rate : s.usbRate || 48000;
 
-  const lhdcSupported = Boolean(x.supported & (1 << 5));
-  const showLhdcRate = lhdcSupported && x.lhdcRate > 0;
+  const currentCodec = x.preference || x.actual;
   const availableLhdcRates = Object.entries(lhdcRates)
     .map(([id, kbps]) => ({ id: Number(id), kbps }))
     .filter((entry) => entry.id <= x.lhdcMaxRate);
+  const codecControls = [
+    {
+      codec: 5,
+      mode: s.lhdcMode,
+      modeOp: LHDC_MODE_OP,
+      backendMask: s.lhdcBackendMask,
+      activeMode: s.lhdcActiveMode,
+      hardwareDefault: Boolean(s.lhdcBackendMask & 2),
+      rate: x.lhdcRate,
+      rateOp: LHDC_RATE_OP,
+      rateOptions: x.lhdcRate > 0
+        ? availableLhdcRates.map(({ id, kbps }) => ({
+            value: id,
+            label: `${kbps} kbps${kbps === 400 ? " · 默认" : ""}`,
+          }))
+        : [],
+    },
+    {
+      codec: 3,
+      mode: s.ldacMode,
+      modeOp: LDAC_MODE_OP,
+      backendMask: s.ldacBackendMask,
+      activeMode: s.ldacActiveMode,
+      hardwareDefault: Boolean(s.ldacBackendMask & 2),
+      rate: s.ldacQuality,
+      rateOp: LDAC_QUALITY_OP,
+      rateOptions: s.ldacBackendMask > 0
+        ? ldacRateProfiles.map(({ quality, name }) => ({
+            value: quality,
+            label: `${ldacBitrateKbps(quality, ldacRate)} kbps · ${name}${quality === 0 ? " · 默认" : ""}`,
+          }))
+        : [],
+    },
+  ].filter(({ codec, backendMask, rateOptions }) =>
+    Boolean(x.supported & (1 << codec)) &&
+    (currentCodec === 0 || currentCodec === codec) &&
+    (backendMask > 0 || rateOptions.length > 0),
+  );
 
   const fallbackReason = x.fallback
     ? x.supported & (1 << x.negotiationPreference)
@@ -38,7 +82,7 @@ export function AudioSection({
 
   return (
     <div className="app-stack">
-      {/* Codec Preference & LHDC V5 Target Bitrate */}
+      {/* Codec preference and settings for the current codec */}
       <section className="md-card md-card--filled">
         <div className="md-card__header">
           <div>
@@ -92,36 +136,82 @@ export function AudioSection({
             </div>
           </div>
 
-          {showLhdcRate && (
-            <div className="md-field">
-              <span className="md-field__label">LHDC V5 目标码率</span>
-              <SegmentedButton<number>
-                ariaLabel="LHDC V5 目标码率"
-                value={x.lhdcRate}
-                disabled={busy}
-                options={availableLhdcRates.map(({ id, kbps }) => ({
-                  value: id,
-                  label: `${kbps} kbps${id === 1 ? " · 默认" : ""}`,
-                }))}
-                onChange={(nextRateId) => {
-                  void controller
-                    .send(
-                      LHDC_RATE_OP,
-                      nextRateId,
-                      0,
-                      true,
-                      `LHDC V5 目标码率已保存为 ${lhdcRates[nextRateId]} kbps`,
-                    )
-                    .catch(() => {
-                      void controller.poll();
-                    });
-                }}
-              />
+          {codecControls.map((config) => (
+            <section
+              key={config.codec}
+              className="app-stack"
+              aria-labelledby={`codec-settings-${config.codec}`}
+            >
+              <h3 id={`codec-settings-${config.codec}`} className="md-card__title">
+                {codecNames[config.codec]} 编码设置
+              </h3>
+              {config.backendMask > 0 && (
+                <div className="md-field">
+                  <span className="md-field__label">编码模式</span>
+                  <SegmentedButton<number>
+                    ariaLabel={`${codecNames[config.codec]} 编码模式`}
+                    value={config.mode}
+                    disabled={busy}
+                    options={[
+                      { value: 0, label: `软件编码${config.hardwareDefault ? "" : " · 默认"}` },
+                      ...(config.backendMask & 2
+                        ? [{ value: 1, label: `硬件 FFT 优化${config.hardwareDefault ? " · 默认" : ""}` }]
+                        : []),
+                    ]}
+                    onChange={(value) => {
+                      void controller.send(config.modeOp, value, 0, true,
+                        `${codecNames[config.codec]} 编码模式已保存`)
+                        .catch(() => { void controller.poll(); });
+                    }}
+                  />
+                  <span className="md-list-item__supporting">
+                    硬件 FFT 校验失败时自动使用软件编码。
+                    {x.actual === config.codec && config.activeMode > 0 &&
+                      ` 当前实际后端：${config.activeMode === 2 ? "硬件 FFT" : "软件"}。`}
+                  </span>
+                </div>
+              )}
+              {config.rateOptions.length > 0 && (
+                <div className="md-field">
+                  <span className="md-field__label">目标码率</span>
+                  <SegmentedButton<number>
+                    ariaLabel={`${codecNames[config.codec]} 目标码率`}
+                    value={config.rate}
+                    disabled={busy}
+                    options={config.rateOptions}
+                    onChange={(value) => {
+                      void controller.send(config.rateOp, value, 0, true,
+                        `${codecNames[config.codec]} 目标码率已保存为 ${config.rateOptions.find((option) => option.value === value)?.label}`)
+                        .catch(() => { void controller.poll(); });
+                    }}
+                  />
+                </div>
+              )}
               <span className="md-list-item__supporting">
-                使用支持自动重连的固件时，更改目标码率会短暂中断当前 LHDC V5 连接并重连耳机；SBC 连接不受影响。实际码率可在「概览」查看。
+                {config.codec === 3 && `码率选项按 ${ldacRate / 1000} kHz 显示。`}
+                使用支持自动重连的固件时，更改模式或码率会短暂断开当前 {codecNames[config.codec]} 连接并重连耳机。
+                实际协商参数见「概览」。
               </span>
-            </div>
-          )}
+              {config.codec === 3 && (
+                <div className="md-table-wrap">
+                  <table className="md-table" aria-label="LDAC 码率与采样率对应参数">
+                    <thead>
+                      <tr><th>档位</th><th>44.1 kHz</th><th>48 / 96 kHz</th></tr>
+                    </thead>
+                    <tbody>
+                      {ldacRateProfiles.map(({ quality, name, rate44, rate48 }) => (
+                        <tr key={quality}>
+                          <td>{name}{quality === 0 ? " · 默认" : ""}</td>
+                          <td>{rate44} kbps</td>
+                          <td>{rate48} kbps</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          ))}
 
           {/* Negotiation Summary Banner */}
           <div
