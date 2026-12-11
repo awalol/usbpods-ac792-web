@@ -28,6 +28,9 @@ export function AudioSection({
   const { detail: x } = snapshot;
   const s = snapshot.status;
   const ldacRate = x.actual === 3 ? x.rate : s.usbRate || 48000;
+  const ldacProfilesAscending = [...ldacRateProfiles].sort(
+    (a, b) => ldacBitrateKbps(a.quality, ldacRate) - ldacBitrateKbps(b.quality, ldacRate),
+  );
 
   const currentCodec = x.preference || x.actual;
   const availableLhdcRates = Object.entries(lhdcRates)
@@ -60,7 +63,7 @@ export function AudioSection({
       rate: s.ldacQuality,
       rateOp: LDAC_QUALITY_OP,
       rateOptions: s.ldacBackendMask > 0
-        ? ldacRateProfiles.map(({ quality, name }) => ({
+        ? ldacProfilesAscending.map(({ quality, name }) => ({
             value: quality,
             label: `${ldacBitrateKbps(quality, ldacRate)} kbps · ${name}${quality === 0 ? " · 默认" : ""}`,
           }))
@@ -199,7 +202,7 @@ export function AudioSection({
                       <tr><th>档位</th><th>44.1 kHz</th><th>48 / 96 kHz</th></tr>
                     </thead>
                     <tbody>
-                      {ldacRateProfiles.map(({ quality, name, rate44, rate48 }) => (
+                      {ldacProfilesAscending.map(({ quality, name, rate44, rate48 }) => (
                         <tr key={quality}>
                           <td>{name}{quality === 0 ? " · 默认" : ""}</td>
                           <td>{rate44} kbps</td>
