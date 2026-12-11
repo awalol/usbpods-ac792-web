@@ -6,6 +6,8 @@ import {
   hidPayload,
   LHDC_RATE_OP,
   lhdcRates,
+  ldacBitrateKbps,
+  LHDC_MODE_OP,
   scan,
   slots,
   status,
@@ -13,6 +15,24 @@ import {
 } from "../protocol.mjs";
 
 describe("AC7925BE wire protocol", () => {
+  it("labels LDAC quality rates for each supported sampling rate", () => {
+    expect([0,1,2].map(q=>ldacBitrateKbps(q,44100))).toEqual([909,606,303]);
+    expect([0,1,2].map(q=>ldacBitrateKbps(q,48000))).toEqual([990,660,330]);
+    expect([0,1,2].map(q=>ldacBitrateKbps(q,96000))).toEqual([990,660,330]);
+  });
+  it("decodes independent LHDC mode fields without changing LDAC or VTEMP", () => {
+    const report=new Uint8Array(40);
+    report[19]=1;report[23]=2;report[26]=1;report[27]=3;
+    new DataView(report.buffer).setUint16(24,1341,true);
+    const s=status(report);
+    expect(s.ldacMode).toBe(1);
+    expect(s.lhdcMode).toBe(1);
+    expect(s.lhdcActiveMode).toBe(2);
+    expect(s.lhdcBackendMask).toBe(3);
+    expect(s.coreTemperatureSensorMv).toBe(1341);
+    expect(status(new Uint8Array(40)).lhdcBackendMask).toBe(0);
+    expect(Array.from(command(LHDC_MODE_OP,0))).toEqual([54,0,0,0,0,0,0,0]);
+  });
   it("encodes 8-byte commands with token and sessionTag", () => {
     expect(Array.from(command(LHDC_RATE_OP, 4, 0, 0x1234, 0xabcd))).toEqual([
       51, 4, 0, 0, 0xcd, 0xab, 0x34, 0x12,

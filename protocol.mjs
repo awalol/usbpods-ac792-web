@@ -1,11 +1,23 @@
 export const VID = 0x3654, PID = 0x7926;
 export const codecNames = ["自动", "SBC", "AAC-LC", "LDAC", "AAC-ELD", "LHDC V5"];
 export const LHDC_RATE_OP = 51;
+export const LDAC_MODE_OP = 52, LDAC_QUALITY_OP = 53;
+export const LHDC_MODE_OP = 54;
+export const ldacQualities = ["HQ", "SQ", "MQ"];
+export const ldacRateProfiles = [
+  {quality:0, name:"HQ", rate44:909, rate48:990},
+  {quality:1, name:"SQ", rate44:606, rate48:660},
+  {quality:2, name:"MQ", rate44:303, rate48:330},
+];
+export function ldacBitrateKbps(quality, rate) {
+  const profile=ldacRateProfiles[quality];
+  return profile ? (rate===44100 ? profile.rate44 : profile.rate48) : 0;
+}
 export const lhdcRates = {1:256,2:400,3:500,4:900,5:1000};
 export const results = ["已执行", "等待执行", "参数错误", "未实现", "设备忙", "请求失败", "蓝牙未就绪"];
 export const reports = {3:40,4:16,5:80,6:126,8:241,12:16,13:64};
 export const reasons = ["", "", "SDK 缺少 AAC Source 协商与 LATM 发送接口",
-  "缺少 pi32v2 LDAC 编码库及 vendor Source 接口",
+  "固件构建未启用 LDAC Source",
   "缺少 pi32v2 AAC-ELD 编码库及 Source 接口",
   "固件构建未启用 LHDC V5"];
 export function command(op, value = 0, extra = 0, token = 0, sessionTag = 0) {
@@ -53,6 +65,9 @@ export function status(data) {
     usbRate:usbFormat&0xfffff,usbBits:usbFormat>>>20,
     coreTemperatureSensorMv:d.getUint16(24,true)||null,
     mode:d.getUint8(10),volume:d.getUint8(11),button:d.getUint8(18),
+    ldacMode:d.getUint8(19),ldacQuality:d.getUint8(20),
+    ldacBackendMask:d.getUint8(21),ldacActiveMode:d.getUint8(22),
+    lhdcActiveMode:d.getUint8(23),lhdcMode:d.getUint8(26),lhdcBackendMask:d.getUint8(27),
     disabled:d.getUint8(30),peer:address(d,32)};
 }
 export function detail(data) {

@@ -16,7 +16,7 @@ describe("DeviceController", () => {
 
     const state = controller.getState();
     expect(state.connected).toBe(true);
-    expect(state.snapshot?.version.firmware).toBe("AC7925BE-5");
+    expect(state.snapshot?.version.firmware).toBe("AC7925BE-8");
     expect(state.snapshot?.version.protocol).toBe(3);
     expect(state.snapshot?.status.usbRate).toBe(96000);
     expect(state.snapshot?.status.usbBits).toBe(24);

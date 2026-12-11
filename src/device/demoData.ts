@@ -34,7 +34,10 @@ export function createDemoTransport(): DeviceTransport {
   let preference = 5;
   let negotiationPreference = 5;
   let actual = 5;
-  let lhdcRate = 5; // 1000 kbps
+  let lhdcRate = 2; // 400 kbps
+  let ldacMode = 1;
+  let ldacQuality = 0;
+  let lhdcMode = 1;
   let revision = 3;
   let saved = 3;
   let lastOp = 0;
@@ -75,7 +78,7 @@ export function createDemoTransport(): DeviceTransport {
       const buf = new Uint8Array(16);
       const view = new DataView(buf.buffer);
       view.setUint16(0, 3, true);
-      writeString(buf, 2, 14, "AC7925BE-5");
+      writeString(buf, 2, 14, "AC7925BE-8");
       return view;
     }
 
@@ -97,8 +100,15 @@ export function createDemoTransport(): DeviceTransport {
       // 96 kHz, 24-bit USB PCM format
       view.setUint32(12, 96000 | (24 << 20), true);
       buf[18] = buttonMode;
+      buf[19] = ldacMode;
+      buf[20] = ldacQuality;
+      buf[21] = 3;
+      buf[22] = actual === 3 && connected ? ldacMode + 1 : 0;
+      buf[23] = actual === 5 && connected ? lhdcMode + 1 : 0;
+      buf[26] = lhdcMode;
+      buf[27] = 3;
       view.setUint16(24, 628, true);
-      const kbps = actual === 5 ? lhdcRates[lhdcRate] : 357;
+      const kbps = actual === 5 ? lhdcRates[lhdcRate] : actual === 3 ? [990, 660, 330][ldacQuality] : 357;
       view.setUint16(28, connected ? kbps : 0, true);
       if (connected && activeSlot().valid) {
         buf.set(activeSlot().addr, 32);
@@ -116,7 +126,7 @@ export function createDemoTransport(): DeviceTransport {
       buf[1] = lastResult;
       buf[2] = lastOp;
       buf[3] = preference;
-      buf[4] = (1 << 1) | (1 << 5); // SBC + LHDC V5 supported
+      buf[4] = (1 << 1) | (1 << 3) | (1 << 5);
       buf[5] = 0;
       buf[6] = connected ? actual : 0;
       buf[7] =
@@ -127,7 +137,8 @@ export function createDemoTransport(): DeviceTransport {
         64 | // BT ready
         (connected && actual === 5 ? 128 : 0); // 24-bit on LHDC V5
       view.setUint32(8, connected ? (actual === 5 ? 96000 : 48000) : 0, true);
-      const bitrate = actual === 5 ? lhdcRates[lhdcRate] * 1000 : 357000;
+      const bitrate = actual === 5 ? lhdcRates[lhdcRate] * 1000 :
+        actual === 3 ? [990000, 660000, 330000][ldacQuality] : 357000;
       view.setUint32(12, connected ? bitrate : 0, true);
       view.setUint32(16, 4, true);
       view.setUint32(20, packets, true);
@@ -209,7 +220,7 @@ export function createDemoTransport(): DeviceTransport {
           connected = activeSlot().valid;
           scanning = false;
           negotiationPreference = preference;
-          actual = preference === 1 ? 1 : 5;
+          actual = preference === 1 ? 1 : preference === 3 ? 3 : 5;
           break;
         case OP.DISCONNECT:
           connected = false;
@@ -221,7 +232,7 @@ export function createDemoTransport(): DeviceTransport {
             connected = activeSlot().valid;
             scanning = false;
             negotiationPreference = preference;
-            actual = preference === 1 ? 1 : 5;
+            actual = preference === 1 ? 1 : preference === 3 ? 3 : 5;
           }
           break;
         case OP.MEDIA_KEY:
@@ -302,6 +313,21 @@ export function createDemoTransport(): DeviceTransport {
         case OP.CODEC_PREF:
           preference = value;
           revision++;
+          break;
+        case OP.LDAC_MODE:
+        case OP.LDAC_QUALITY:
+          if (value > (op === OP.LDAC_MODE ? 1 : 2)) {
+            lastResult = 2;
+          } else {
+            if (op === OP.LDAC_MODE) ldacMode = value;
+            else ldacQuality = value;
+            revision++;
+            saved = revision;
+          }
+          break;
+        case OP.LHDC_MODE:
+          if (value > 1) lastResult = 2;
+          else { lhdcMode = value; revision++; saved = revision; }
           break;
         case LHDC_RATE_OP:
           if (lhdcRates[value]) {

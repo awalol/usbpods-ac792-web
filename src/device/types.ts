@@ -59,6 +59,9 @@ export const OP = {
   CODEC_PREF: 49,
   SAVE: 50,
   LHDC_RATE: 51,
+  LDAC_MODE: 52,
+  LDAC_QUALITY: 53,
+  LHDC_MODE: 54,
 } as const;
 
 export const MEDIA_KEY = {

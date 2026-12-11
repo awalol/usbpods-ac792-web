@@ -2,6 +2,14 @@ export const VID: number;
 export const PID: number;
 export const codecNames: readonly string[];
 export const LHDC_RATE_OP: number;
+export const LDAC_MODE_OP: number;
+export const LDAC_QUALITY_OP: number;
+export const LHDC_MODE_OP: number;
+export const ldacQualities: readonly string[];
+export const ldacRateProfiles: readonly {
+  quality: number; name: string; rate44: number; rate48: number;
+}[];
+export function ldacBitrateKbps(quality: number, rate: number): number;
 export const lhdcRates: Readonly<Record<number, number>>;
 export const results: readonly string[];
 export const reports: Readonly<Record<number, number>>;
@@ -22,6 +30,13 @@ export interface StatusReport {
   mode: number;
   volume: number;
   button: number;
+  ldacMode: number;
+  ldacQuality: number;
+  ldacBackendMask: number;
+  ldacActiveMode: number;
+  lhdcMode: number;
+  lhdcBackendMask: number;
+  lhdcActiveMode: number;
   disabled: number;
   peer: string;
 }
