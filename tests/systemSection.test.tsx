@@ -24,7 +24,8 @@ it("keeps short and long actions independent and hides unsupported choices on ol
     />,
   );
   const current = render(3);
-  expect(current).toContain("断开蓝牙设备");
+  expect(current).toContain("连接 / 断开蓝牙设备");
+  expect(current).not.toMatch(/>(连接|断开)蓝牙设备<\/option>/);
   expect(current).toContain("进入 USB 升级模式");
   expect(current).toContain("long-button-mode-select");
   const legacy = render(0);
