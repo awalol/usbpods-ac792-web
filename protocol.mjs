@@ -64,7 +64,7 @@ export function status(data) {
     slot:d.getUint8(3),codec:d.getUint8(7),boot:!!(us&1),uac:us&4?1:2,
     usbRate:usbFormat&0xfffff,usbBits:usbFormat>>>20,
     coreTemperatureSensorMv:d.getUint16(24,true)||null,
-    mode:d.getUint8(10),volume:d.getUint8(11),button:d.getUint8(18),
+    mode:d.getUint8(10),volume:d.getUint8(11),longButton:d.getUint8(17),button:d.getUint8(18),
     ldacMode:d.getUint8(19),ldacQuality:d.getUint8(20),
     ldacBackendMask:d.getUint8(21),ldacActiveMode:d.getUint8(22),
     lhdcActiveMode:d.getUint8(23),lhdcMode:d.getUint8(26),lhdcBackendMask:d.getUint8(27),

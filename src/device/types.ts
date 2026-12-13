@@ -62,6 +62,7 @@ export const OP = {
   LDAC_MODE: 52,
   LDAC_QUALITY: 53,
   LHDC_MODE: 54,
+  LONG_BUTTON_MODE: 55,
 } as const;
 
 export const MEDIA_KEY = {

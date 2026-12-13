@@ -30,6 +30,7 @@ export interface StatusReport {
   mode: number;
   volume: number;
   button: number;
+  longButton: number;
   ldacMode: number;
   ldacQuality: number;
   ldacBackendMask: number;

@@ -31,6 +31,7 @@ export function createDemoTransport(): DeviceTransport {
   let connMode = 1;
   let volume = 72;
   let buttonMode = 3;
+  let longButtonMode = 1;
   let preference = 5;
   let negotiationPreference = 5;
   let actual = 5;
@@ -99,6 +100,7 @@ export function createDemoTransport(): DeviceTransport {
       buf[11] = volume;
       // 96 kHz, 24-bit USB PCM format
       view.setUint32(12, 96000 | (24 << 20), true);
+      buf[17] = longButtonMode;
       buf[18] = buttonMode;
       buf[19] = ldacMode;
       buf[20] = ldacQuality;
@@ -307,8 +309,12 @@ export function createDemoTransport(): DeviceTransport {
           revision++;
           break;
         case OP.BUTTON_MODE:
-          buttonMode = value;
-          revision++;
+          if (![1, 3, 4, 5].includes(value)) lastResult = 3;
+          else if (buttonMode !== value) { buttonMode = value; revision++; }
+          break;
+        case OP.LONG_BUTTON_MODE:
+          if (value < 1 || value > 4) lastResult = 3;
+          else if (longButtonMode !== value) { longButtonMode = value; revision++; }
           break;
         case OP.CODEC_PREF:
           preference = value;

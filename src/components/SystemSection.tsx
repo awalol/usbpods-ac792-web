@@ -38,6 +38,7 @@ export function SystemSection({
   const displayedVolume = draggingVolume ?? d.volume;
   const bootDisabled = busy || d.mode === 3;
   const isSynced = x.saved === x.revision;
+  const splitButtons = d.longButton !== 0;
 
   useEffect(() => {
     if (!copied) return;
@@ -215,18 +216,20 @@ export function SystemSection({
             </div>
           </div>
 
-          {/* Short Button Action */}
           <div className="md-list-item" style={{ flexWrap: "wrap" }}>
             <div className="md-list-item__content">
-              <div className="md-list-item__headline">机身按键功能 (PC09)</div>
+              <label className="md-list-item__headline" htmlFor="button-mode-select">
+                {splitButtons ? "机身按键短按" : "机身按键功能"} (PC09)
+              </label>
               <div className="md-list-item__supporting">
-                配置短按（及连接后长按）向主机发送的 USB HID 媒体按键行为。
+                {splitButtons
+                  ? "双击仍切换设备槽。断开蓝牙设备不会删除配对记录。"
+                  : "当前固件不支持单独设置长按，未连接时长按进入配对。"}
               </div>
             </div>
             <div className="md-select-wrap" style={{ width: 260, maxWidth: "100%" }}>
               <select
                 id="button-mode-select"
-                aria-label="短按键功能"
                 className="md-select"
                 value={d.button}
                 disabled={busy}
@@ -237,17 +240,55 @@ export function SystemSection({
                     nextMode,
                     0,
                     false,
-                    "机身按键功能已更新",
+                    splitButtons ? "短按功能已更新" : "机身按键功能已更新",
                   );
                 }}
               >
-                <option value={1}>短按音量加，长按音量减</option>
+                <option value={1}>{splitButtons ? "音量加" : "短按音量加，长按音量减"}</option>
                 <option value={3}>播放 / 暂停</option>
+                {splitButtons && <option value={5}>断开蓝牙设备</option>}
                 <option value={4}>无</option>
               </select>
               <Icon name="expand_more" className="md-select-wrap__chevron" />
             </div>
           </div>
+          {splitButtons && (
+            <div className="md-list-item" style={{ flexWrap: "wrap" }}>
+              <div className="md-list-item__content">
+                <label className="md-list-item__headline" htmlFor="long-button-mode-select">
+                  机身按键长按 (PC09)
+                </label>
+                <div className="md-list-item__supporting">
+                  {d.longButton === 3
+                    ? "无论耳机是否连接，长按都会中断 USB 音频并进入升级模式。"
+                    : "长按功能与短按独立设置。"}
+                </div>
+              </div>
+              <div className="md-select-wrap" style={{ width: 260, maxWidth: "100%" }}>
+                <select
+                  id="long-button-mode-select"
+                  className="md-select"
+                  value={d.longButton}
+                  disabled={busy}
+                  onChange={(event) => {
+                    void controller.send(
+                      OP.LONG_BUTTON_MODE,
+                      Number(event.target.value),
+                      0,
+                      false,
+                      "长按功能已更新",
+                    );
+                  }}
+                >
+                  <option value={1}>仅未连接时配对</option>
+                  <option value={2}>已连接时音量减，否则配对</option>
+                  <option value={3}>进入 USB 升级模式</option>
+                  <option value={4}>无</option>
+                </select>
+                <Icon name="expand_more" className="md-select-wrap__chevron" />
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="app-row" style={{ marginTop: 20 }}>
