@@ -223,7 +223,7 @@ export function SystemSection({
               </label>
               <div className="md-list-item__supporting">
                 {splitButtons
-                  ? "双击仍切换设备槽。断开蓝牙设备不会删除配对记录。"
+                  ? "双击仍切换设备槽。断开连接不会删除配对记录。"
                   : "当前固件不支持单独设置长按，未连接时长按进入配对。"}
               </div>
             </div>
@@ -246,7 +246,7 @@ export function SystemSection({
               >
                 <option value={1}>{splitButtons ? "音量加" : "短按音量加，长按音量减"}</option>
                 <option value={3}>播放 / 暂停</option>
-                {splitButtons && <option value={5}>断开蓝牙设备</option>}
+                {splitButtons && <option value={5}>连接 / 断开蓝牙设备</option>}
                 <option value={4}>无</option>
               </select>
               <Icon name="expand_more" className="md-select-wrap__chevron" />
