@@ -29,7 +29,15 @@ it("switches antennas, saves the selection and hides it on legacy firmware", asy
         <SystemSection controller={controller} busy={false} demo
           snapshot={{ ...snapshot(), status: { ...snapshot().status, rfSwitch } }} />,
       );
-      expect(html.includes('aria-label="蓝牙天线"')).toBe(expected !== null);
+      const select = html.match(/<select id="rf-switch-select"[^>]*>.*?<\/select>/)?.[0];
+      if (expected === null) {
+        expect(select).toBeUndefined();
+      } else {
+        expect(html).toContain('for="rf-switch-select"');
+        expect(select).toContain(`value="${expected}" selected=""`);
+        expect(select).toContain('value="0"');
+        expect(select).toContain('value="1"');
+      }
     }
   } finally {
     await controller.disconnect();
