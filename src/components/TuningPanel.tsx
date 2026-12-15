@@ -4,6 +4,7 @@ import type { DeviceController } from "../device/deviceController";
 import { loadPresets, updatePresets, type LocalPreset } from "../device/eqPresets";
 import { EDGE2, OP } from "../device/types";
 import { Button, Dialog } from "./M3Controls";
+import { EqGraph } from "./EqGraph";
 
 const presetLabel = (id: number) => id === EQ_USER ? "自定义 PEQ" : `耳机预设 ${id}`;
 const filterLabels = [
@@ -25,12 +26,17 @@ function NumericField({ label, value, min, max, onChange }: {
   );
 }
 
-function CurveEditor({ curve, general, change }: {
+function CurveEditor({ curve, general, rate, busy, change }: {
   curve: EqCurve;
   general: boolean;
+  rate: number;
+  busy: boolean;
   change: (curve: EqCurve) => void;
 }) {
   const filters = general ? ["峰值", "低架", "高架"] : filterLabels;
+  const [active, setActive] = useState(0);
+  const [showAll, setShowAll] = useState(false);
+  const selected = Math.min(active, curve.bands.length - 1);
   function patchBand(index: number, patch: Partial<EqBand>) {
     const bands = curve.bands.map((band, i) => i === index ? { ...band, ...patch } : band);
     change({ ...curve, bands });
@@ -47,15 +53,28 @@ function CurveEditor({ curve, general, change }: {
           preamp: 0, bands: curve.bands.map(band => ({ ...band, gain: 0 })),
         })}>增益归零</Button>
       </div>
+      <EqGraph curve={curve} general={general} rate={rate} disabled={busy} selected={selected}
+        select={setActive} patch={patchBand} />
+      <div className="app-row eq-title">
+        <select aria-label="选择频段" value={selected} onChange={event => setActive(Number(event.target.value))}>
+          {curve.bands.map((band, i) => (
+            <option key={i} value={i}>第 {i + 1} 段 · {Number.isFinite(band.frequency) ? band.frequency : "—"} Hz</option>
+          ))}
+        </select>
+        <Button variant="text" icon={showAll ? "expand_less" : "expand_more"}
+          onClick={() => setShowAll(!showAll)}>{showAll ? "仅当前频段" : "全部频段"}</Button>
+      </div>
       <div className="eq-bands">
         <div className="eq-band eq-band--head" aria-hidden="true">
           <span>频率 (Hz)</span><span>Q 值</span><span>滤波器</span><span>增益 (dB)</span>
         </div>
         {curve.bands.map((band, i) => {
+          if (!showAll && i !== selected) return null;
           const label = `第 ${i + 1} 段`;
           const gain = Number.isFinite(band.gain) ? band.gain : 0;
           return (
-            <div className="eq-band" key={i} role="group" aria-label={label}>
+            <div className={`eq-band ${showAll && i === selected ? "eq-band-active" : ""}`}
+              key={i} role="group" aria-label={label} onFocus={() => setActive(i)}>
               <NumericField label={`${label}频率 (Hz)`} min={20} max={20000} value={band.frequency}
                 onChange={frequency => patchBand(i, { frequency })} />
               <NumericField label={`${label} Q 值`} min={general ? 0.1 : 1 / 4096} max={general ? 10 : 65535 / 4096} value={band.q}
@@ -84,10 +103,11 @@ interface Props {
   controller: DeviceController;
   tuning?: Edge2Tuning;
   equalizer?: EqualizerReport;
+  sampleRate?: number;
   busy: boolean;
 }
 
-export function TuningPanel({ controller, tuning, equalizer, busy }: Props) {
+export function TuningPanel({ controller, tuning, equalizer, busy, sampleRate }: Props) {
   const target = equalizer ? "equalizer" : "edge2";
   const applyLabel = equalizer ? "应用并启用 EQ" : "应用到耳机";
   const [draft, setDraft] = useState<EqCurve | null>(null);
@@ -199,7 +219,8 @@ export function TuningPanel({ controller, tuning, equalizer, busy }: Props) {
             <Button variant="tonal" icon="folder_open" disabled={!saved} onClick={load}>加载预设</Button>
             {saved && <Button variant="text" onClick={() => setDialog("delete")}>删除</Button>}
           </div>
-          {custom && curve && <CurveEditor curve={curve} general={!!equalizer} change={next => {
+          {custom && curve && <CurveEditor curve={curve} general={!!equalizer} busy={busy}
+            rate={sampleRate && sampleRate >= 16000 ? sampleRate : 48000} change={next => {
             setMessage("");
             setDraft(next);
           }} />}

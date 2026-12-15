@@ -93,6 +93,7 @@ function ConfiguratorApp() {
           {activeTab === "eq" && (
             <EqualizerSection
               report={state.snapshot.equalizer}
+              sampleRate={state.snapshot.detail.rate}
               busy={state.busy}
               controller={controller}
             />

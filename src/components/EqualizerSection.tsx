@@ -6,11 +6,12 @@ import { TuningPanel } from "./TuningPanel";
 
 interface Props {
   report?: EqualizerReport;
+  sampleRate?: number;
   controller: DeviceController;
   busy: boolean;
 }
 
-export function EqualizerSection({ report, controller, busy }: Props) {
+export function EqualizerSection({ report, sampleRate, controller, busy }: Props) {
   function toggle(enabled: boolean) {
     if (!report) return;
     void controller.send(OP.EQUALIZER, Number(enabled), report.curve.bands.length, true,
@@ -36,7 +37,7 @@ export function EqualizerSection({ report, controller, busy }: Props) {
         </p>
         {report?.error && <p className="edge2-error" role="alert">滤波器运行失败，当前音频直通。</p>}
       </section>
-      {report && <TuningPanel equalizer={report} controller={controller} busy={busy} />}
+      {report && <TuningPanel equalizer={report} sampleRate={sampleRate} controller={controller} busy={busy} />}
     </div>
   );
 }
