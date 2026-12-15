@@ -3,6 +3,7 @@ export const codecNames = ["自动", "SBC", "AAC-LC", "LDAC", "AAC-ELD", "LHDC V
 export const LHDC_RATE_OP = 51;
 export const LDAC_MODE_OP = 52, LDAC_QUALITY_OP = 53;
 export const LHDC_MODE_OP = 54;
+export const TX_POWER_AUTO = 255, TX_POWER_MAX = 10;
 export const ldacQualities = ["HQ", "SQ", "MQ"];
 export const ldacRateProfiles = [
   {quality:0, name:"HQ", rate44:909, rate48:990},
@@ -62,11 +63,15 @@ export function status(data) {
   const d=view(data,40), f=d.getUint8(1), us=d.getUint8(9);
   const battery=d.getUint8(8);
   const usbFormat=d.getUint32(12,true);
+  const power = d.getUint8(16);
+  const txPower = power === TX_POWER_AUTO ? TX_POWER_AUTO :
+    power >= 1 && power <= TX_POWER_MAX + 1 ? power - 1 : null;
   return {connected:!!(f&1),streaming:!!(f&2),connecting:!!(f&4),scanning:!!(f&32),
     slot:d.getUint8(3),codec:d.getUint8(7),boot:!!(us&1),uac:us&4?1:2,
     batteryPercent:(f&1) && battery<=100 ? battery : null,
     usbRate:usbFormat&0xfffff,usbBits:usbFormat>>>20,
     coreTemperatureSensorMv:d.getUint16(24,true)||null,
+    txPower,
     mode:d.getUint8(10),volume:d.getUint8(11),longButton:d.getUint8(17),button:d.getUint8(18),
     ldacMode:d.getUint8(19),ldacQuality:d.getUint8(20),
     ldacBackendMask:d.getUint8(21),ldacActiveMode:d.getUint8(22),

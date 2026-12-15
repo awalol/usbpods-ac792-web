@@ -2,6 +2,8 @@ import {
   encodeCurve,
   EQ_USER,
   LHDC_RATE_OP,
+  TX_POWER_AUTO,
+  TX_POWER_MAX,
   lhdcRates,
   type DeviceTransport,
 } from "../../protocol.mjs";
@@ -32,6 +34,7 @@ export function createDemoTransport(): DeviceTransport {
   let boot = true;
   let connMode = 1;
   let volume = 72;
+  let txPower = TX_POWER_AUTO;
   let buttonMode = 3;
   let longButtonMode = 1;
   let preference = 5;
@@ -122,6 +125,7 @@ export function createDemoTransport(): DeviceTransport {
       buf[11] = volume;
       // 96 kHz, 24-bit USB PCM format
       view.setUint32(12, 96000 | (24 << 20), true);
+      buf[16] = txPower === TX_POWER_AUTO ? txPower : txPower + 1;
       buf[17] = longButtonMode;
       buf[18] = buttonMode;
       buf[19] = ldacMode;
@@ -398,6 +402,15 @@ export function createDemoTransport(): DeviceTransport {
         case OP.CONN_MODE:
           connMode = value;
           revision++;
+          break;
+        case OP.TX_POWER:
+          if (value > TX_POWER_MAX && value !== TX_POWER_AUTO) {
+            lastResult = 2;
+          } else if (txPower !== value) {
+            txPower = value;
+            revision++;
+            saved = revision;
+          }
           break;
         case OP.USB_VOLUME:
           volume = Math.max(0, Math.min(100, value));

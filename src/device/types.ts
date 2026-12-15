@@ -71,6 +71,7 @@ export const OP = {
   LONG_BUTTON_MODE: 55,
   EDGE2: 56,
   EQUALIZER: 57,
+  TX_POWER: 58,
 } as const;
 
 export const EDGE2 = {

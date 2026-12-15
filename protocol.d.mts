@@ -5,6 +5,8 @@ export const LHDC_RATE_OP: number;
 export const LDAC_MODE_OP: number;
 export const LDAC_QUALITY_OP: number;
 export const LHDC_MODE_OP: number;
+export const TX_POWER_AUTO: number;
+export const TX_POWER_MAX: number;
 export const ldacQualities: readonly string[];
 export const ldacRateProfiles: readonly {
   quality: number; name: string; rate44: number; rate48: number;
@@ -30,6 +32,7 @@ export interface StatusReport {
   coreTemperatureSensorMv: number | null;
   mode: number;
   volume: number;
+  txPower: number | null;
   button: number;
   longButton: number;
   ldacMode: number;

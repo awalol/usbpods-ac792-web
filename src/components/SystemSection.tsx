@@ -1,4 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { TX_POWER_AUTO, TX_POWER_MAX } from "../../protocol.mjs";
 import type { DeviceController } from "../device/deviceController";
 import { OP, type DeviceSnapshot } from "../device/types";
 import { Icon } from "./Icon";
@@ -151,6 +152,41 @@ export function SystemSection({
               }}
             />
           </div>
+
+          {d.txPower !== null && (
+            <div className="md-list-item" style={{ flexWrap: "wrap" }}>
+              <div className="md-list-item__content">
+                <label className="md-list-item__headline" htmlFor="tx-power-select">
+                  蓝牙发射功率
+                </label>
+                <div className="md-list-item__supporting">
+                  仅调节发射器到耳机的经典蓝牙链路。档位越低，传输距离可能越短。
+                </div>
+              </div>
+              <div className="md-select-wrap" style={{ width: 260, maxWidth: "100%" }}>
+                <select
+                  id="tx-power-select"
+                  className="md-select"
+                  value={d.txPower}
+                  disabled={busy || !(x.flags & 64)}
+                  onChange={(event) => {
+                    const level = Number(event.target.value);
+                    void controller.send(OP.TX_POWER, level, 0, true,
+                      level === TX_POWER_AUTO ? "蓝牙发射功率已恢复自动调节" : `蓝牙发射功率已设为 ${level} 档`,
+                    );
+                  }}
+                >
+                  <option value={TX_POWER_AUTO}>自动（默认）</option>
+                  {Array.from({ length: TX_POWER_MAX + 1 }, (_, level) => (
+                    <option key={level} value={level}>
+                      {level} 档{level === 0 ? "（最低）" : level === TX_POWER_MAX ? "（最高）" : ""}
+                    </option>
+                  ))}
+                </select>
+                <Icon name="expand_more" className="md-select-wrap__chevron" />
+              </div>
+            </div>
+          )}
 
           {/* USB Software Volume */}
           <div className="md-list-item" style={{ flexDirection: "column", alignItems: "stretch" }}>
