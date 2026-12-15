@@ -153,12 +153,6 @@ export function TuningPanel({ controller, tuning, equalizer, busy, sampleRate }:
     }
   }
 
-  useEffect(() => {
-    if (target === "equalizer") return;
-    const timer = window.setTimeout(() => void run(EDGE2.eqRead), 0);
-    return () => window.clearTimeout(timer);
-  }, [controller, target]);
-
   function load() {
     if (!saved) return;
     if (!equalizer && (!tuning?.presets.includes(saved.id) ||

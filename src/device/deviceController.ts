@@ -44,6 +44,7 @@ export class DeviceController {
   private token = 0;
   private sessionTag = 0;
   private session = 0;
+  private edge2ReadStarted = false;
   private polling = false;
   private failures = 0;
   private chain: Promise<unknown> = Promise.resolve();
@@ -126,7 +127,7 @@ export class DeviceController {
     this.hidApi?.addEventListener("disconnect", this.onHardwareDisconnect);
     this.usbApi?.addEventListener("disconnect", this.onHardwareDisconnect);
     this.pollTimer = setInterval(() => {
-      void this.poll();
+      if (!this.state.busy) void this.poll();
     }, this.opts.pollIntervalMs);
     this.reconnectTimer = setInterval(() => {
       void this.reconnect();
@@ -174,6 +175,7 @@ export class DeviceController {
 
   private detach(reason?: string, severity: "info" | "error" = "info"): void {
     this.session += 1;
+    this.edge2ReadStarted = false;
     this.transport = null;
     this.transportKind = null;
     this.chain = Promise.resolve();
@@ -368,15 +370,16 @@ export class DeviceController {
       if (generation !== this.session || !this.state.snapshot) return;
 
       this.failures = 0;
-      const headset = this.state.snapshot.edge2;
+      const previous = this.state.snapshot;
+      const sameHeadset = current.edge2State === 2 && current.peer === previous.status.peer;
+      if (!sameHeadset) this.edge2ReadStarted = false;
       this.patch({
         snapshot: {
-          version: this.state.snapshot.version,
+          version: previous.version,
           status: current,
           equalizer: eq,
-          edge2: current.edge2State === 2 && current.peer === headset?.peer ? headset : undefined,
-          tuning: current.edge2Eq && current.edge2State === 2 && current.peer === this.state.snapshot.status.peer
-            ? this.state.snapshot.tuning : undefined,
+          edge2: sameHeadset ? previous.edge2 : undefined,
+          tuning: sameHeadset && current.edge2Eq ? previous.tuning : undefined,
           detail: detail(r13),
           slots: slots(r5),
           scan: scan(r6),
@@ -390,6 +393,21 @@ export class DeviceController {
     } finally {
       this.polling = false;
     }
+  }
+
+  async readEdge2Once(): Promise<void> {
+    const snapshot = this.state.snapshot;
+    if (snapshot?.status.edge2State !== 2 || this.edge2ReadStarted) return;
+
+    // Claim the attempt before queuing commands, including failed reads and remounts.
+    this.edge2ReadStarted = true;
+    const reads = [];
+    if (!snapshot.edge2) reads.push(this.send(OP.EDGE2, EDGE2.refresh, 0, false, ""));
+    if (snapshot.status.edge2Eq && !snapshot.tuning) {
+      reads.push(this.send(OP.EDGE2, EDGE2.eqRead, 0, false, ""));
+    }
+    // send serializes the two independent reports and surfaces errors in the UI.
+    await Promise.allSettled(reads);
   }
 
   private async waitForEdge2(owner: DeviceTransport, token: number, action: number, peer: string) {

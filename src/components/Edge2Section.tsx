@@ -52,10 +52,6 @@ export function Edge2Section({ snapshot, busy, controller, onDevices }: Props) {
     setReading(true);
     try {
       await controller.send(OP.EDGE2, action, value, false, action ? "已回读确认耳机设置" : "");
-      if (action === EDGE2.dual || action === EDGE2.ldac || action === EDGE2.lhdc) {
-        // The headset may have changed a mutually exclusive option as well.
-        await controller.send(OP.EDGE2, EDGE2.refresh, 0, false, "");
-      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     } finally {
@@ -64,11 +60,8 @@ export function Edge2Section({ snapshot, busy, controller, onDevices }: Props) {
   }
 
   useEffect(() => {
-    if (!ready) return;
-    // Cancel the first mount's deferred read when StrictMode remounts the page.
-    const timer = window.setTimeout(() => void request(EDGE2.refresh), 0);
-    return () => window.clearTimeout(timer);
-  }, [controller, ready]);
+    if (ready) void controller.readEdge2Once();
+  }, [controller, ready, status.peer]);
 
   if (!ready) {
     return (
@@ -163,7 +156,7 @@ export function Edge2Section({ snapshot, busy, controller, onDevices }: Props) {
                 {toggle("ldac", "LDAC")}
                 {toggle("lhdc", "LHDC")}
               </div>
-              <p className="md-card__subtitle">切换这些选项可能使耳机重连。重新连接后请刷新状态，实际协商结果见「编码」。</p>
+              <p className="md-card__subtitle">切换这些选项可能使耳机重连。点击「刷新状态」查看关联开关的最新状态。</p>
             </section>
           </div>
       )}
