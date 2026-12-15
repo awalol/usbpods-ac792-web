@@ -14,6 +14,72 @@ function page(controller: DeviceController) {
 }
 
 describe("MOONDROP EDGE 2", () => {
+  it("reads once per headset connection across remounts, polling and manual refresh", async () => {
+    const controller = new DeviceController();
+    const demo = createDemoTransport();
+    const actions: number[] = [];
+    await controller.attach({
+      ...demo,
+      async set(data, id) {
+        if (data[0] === OP.EDGE2) actions.push(data[1]);
+        await demo.set(data, id);
+      },
+    }, "demo");
+    const initial = [EDGE2.refresh, EDGE2.eqRead];
+    await Promise.all([controller.readEdge2Once(), controller.readEdge2Once()]);
+    const cached = controller.getState().snapshot!;
+    expect(cached.edge2).toBeDefined();
+    expect(cached.tuning).toBeDefined();
+    await controller.poll();
+    await controller.readEdge2Once();
+    expect(actions).toEqual(initial);
+    expect(controller.getState().snapshot?.edge2).toBe(cached.edge2);
+    expect(controller.getState().snapshot?.tuning).toBe(cached.tuning);
+
+    await controller.send(OP.EDGE2, EDGE2.refresh);
+    await controller.send(OP.EDGE2, EDGE2.eqRead);
+    await controller.readEdge2Once();
+    expect(actions).toEqual([...initial, ...initial]);
+    actions.length = 0;
+    await controller.send(OP.DISCONNECT);
+    await controller.readEdge2Once();
+    expect(controller.getState().snapshot?.edge2).toBeUndefined();
+    expect(controller.getState().snapshot?.tuning).toBeUndefined();
+    expect(actions).toEqual([]);
+    await controller.send(OP.CONNECT);
+    await controller.readEdge2Once();
+    await controller.readEdge2Once();
+    expect(actions).toEqual(initial);
+    await controller.disconnect();
+    await controller.startDemoMode();
+    await controller.readEdge2Once();
+    expect(controller.getState().snapshot?.edge2).toBeDefined();
+    expect(controller.getState().snapshot?.tuning).toBeDefined();
+  });
+
+  it("leaves failed initial reads to manual retry", async () => {
+    const controller = new DeviceController();
+    const demo = createDemoTransport();
+    const reports: number[] = [];
+    await controller.attach({
+      ...demo,
+      async get(id) {
+        if (id === 14 || id === 15) {
+          reports.push(id);
+          if (reports.length <= 2) throw new Error("read failed");
+        }
+        return demo.get(id);
+      },
+    }, "hid");
+    await controller.readEdge2Once();
+    await controller.poll();
+    await controller.readEdge2Once();
+    expect(reports).toEqual([14, 15]);
+    await controller.send(OP.EDGE2, EDGE2.refresh);
+    expect(reports).toEqual([14, 15, 14]);
+    expect(controller.getState().snapshot?.edge2).toBeDefined();
+  });
+
   it("matches the prompt volume track fill to the reported percentage", async () => {
     const controller = new DeviceController();
     await controller.startDemoMode();
