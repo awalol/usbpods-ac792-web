@@ -4,6 +4,7 @@ import { AudioSection } from "./components/AudioSection";
 import { DevicesSection } from "./components/DevicesSection";
 import { DisconnectedView } from "./components/DisconnectedView";
 import { Edge2Section } from "./components/Edge2Section";
+import { EqualizerSection } from "./components/EqualizerSection";
 import { Snackbar } from "./components/M3Controls";
 import { OverviewSection } from "./components/OverviewSection";
 import { SystemSection } from "./components/SystemSection";
@@ -14,6 +15,7 @@ function currentTab(): NavTab {
   switch (window.location.hash) {
     case "#devices": return "devices";
     case "#audio": return "audio";
+    case "#eq": return "eq";
     case "#edge2": return "edge2";
     case "#system": return "system";
     default: return "overview";
@@ -52,6 +54,7 @@ function ConfiguratorApp() {
         <DisconnectedView
           state={state}
           edge2={activeTab === "edge2"}
+          equalizer={activeTab === "eq"}
           onConnectHid={() => {
             void controller.connectHid();
           }}
@@ -83,6 +86,13 @@ function ConfiguratorApp() {
           {activeTab === "audio" && (
             <AudioSection
               snapshot={state.snapshot}
+              busy={state.busy}
+              controller={controller}
+            />
+          )}
+          {activeTab === "eq" && (
+            <EqualizerSection
+              report={state.snapshot.equalizer}
               busy={state.busy}
               controller={controller}
             />

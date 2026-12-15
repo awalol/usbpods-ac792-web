@@ -76,6 +76,14 @@ export function createDemoTransport(): DeviceTransport {
     })),
   });
   let upload: Uint8Array | undefined;
+  let generalUpload: Uint8Array | undefined;
+  const general = new Uint8Array(76);
+  general.set([1, 0, 10, 0]);
+  general.set(encodeCurve({
+    preamp: 0,
+    bands: [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000].map(frequency =>
+      ({ frequency, q: 1, type: 0, gain: 0 })),
+  }), 4);
 
   const buildReport = (id: number): DataView => {
     if (id === 12) {
@@ -125,6 +133,7 @@ export function createDemoTransport(): DeviceTransport {
       buf[27] = 3;
       buf[31] = hasEdge2() ? 2 : 1;
       buf[38] = 1;
+      buf[39] = 1;
       view.setUint16(24, 628, true);
       const kbps = actual === 5 ? lhdcRates[lhdcRate] : actual === 3 ? [990, 660, 330][ldacQuality] : 357;
       view.setUint16(28, connected ? kbps : 0, true);
@@ -185,6 +194,8 @@ export function createDemoTransport(): DeviceTransport {
       buf[63] = 5;
       return view;
     }
+
+    if (id === 17) return new DataView(general.slice().buffer);
 
     if (id === 15) {
       const buf = new Uint8Array(147);
@@ -256,6 +267,16 @@ export function createDemoTransport(): DeviceTransport {
     async set(data: Uint8Array, id = 2) {
       if (!opened) throw new Error("Demo device is closed");
       if (id === 16) {
+        if (data[0] === OP.EQUALIZER && data[3] === 7) {
+          if (!upload || !upload.subarray(0, 10).every((b, i) => i === 3 || b === data[i])) {
+            throw new Error("通用调音分包不匹配");
+          }
+          generalUpload = new Uint8Array(72);
+          generalUpload.set(upload.subarray(8, 59));
+          generalUpload.set(data.subarray(10, 31), 51);
+          return;
+        }
+        generalUpload = undefined;
         upload = data.slice();
         return;
       }
@@ -267,6 +288,17 @@ export function createDemoTransport(): DeviceTransport {
       lastResult = 0;
 
       switch (op) {
+        case OP.EQUALIZER:
+          if (value > 1 || extra !== 10 || !generalUpload || !data.every((b, i) => b === upload?.[i])) {
+            lastResult = 2;
+          } else {
+            general[1] = value;
+            general.set(generalUpload, 4);
+            generalUpload = undefined;
+            upload = undefined;
+            saved = ++revision;
+          }
+          break;
         case OP.EDGE2:
           edgeAction = value;
           if (!hasEdge2()) lastResult = 6;

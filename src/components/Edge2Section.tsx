@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { DeviceController } from "../device/deviceController";
 import { EDGE2, OP, type DeviceSnapshot } from "../device/types";
 import { Icon } from "./Icon";
-import { Edge2TuningPanel } from "./Edge2TuningPanel";
+import { TuningPanel } from "./TuningPanel";
 import { Button, StatusChip, Switch } from "./M3Controls";
 
 interface Props {
@@ -135,7 +135,7 @@ export function Edge2Section({ snapshot, busy, controller, onDevices }: Props) {
           </section>
       )}
       {status.edge2Eq ? (
-        <Edge2TuningPanel tuning={snapshot.tuning} controller={controller} busy={disabled} />
+        <TuningPanel tuning={snapshot.tuning} controller={controller} busy={disabled} />
       ) : (
         <section className="md-card md-card--filled">
           <h3 className="md-card__title">调音设置</h3>

@@ -15,7 +15,7 @@ export function ldacBitrateKbps(quality, rate) {
 }
 export const lhdcRates = {1:256,2:400,3:500,4:900,5:1000};
 export const results = ["已执行", "等待执行", "参数错误", "未实现", "设备忙", "请求失败", "蓝牙未就绪"];
-export const reports = {3:40,4:16,5:80,6:126,8:241,12:16,13:64,14:36,15:147,16:63};
+export const reports = {3:40,4:16,5:80,6:126,8:241,12:16,13:64,14:36,15:147,16:63,17:76};
 export const EQ_USER = 63;
 export const reasons = ["", "", "SDK 缺少 AAC Source 协商与 LATM 发送接口",
   "固件构建未启用 LDAC Source",
@@ -72,7 +72,7 @@ export function status(data) {
     ldacBackendMask:d.getUint8(21),ldacActiveMode:d.getUint8(22),
     lhdcActiveMode:d.getUint8(23),lhdcMode:d.getUint8(26),lhdcBackendMask:d.getUint8(27),
     disabled:d.getUint8(30),edge2State:d.getUint8(31),peer:address(d,32),
-    edge2Eq:d.getUint8(38)===1};
+    edge2Eq:d.getUint8(38)===1,hasEqualizer:d.getUint8(39)===1};
 }
 export function validCurve(curve) {
   const inRange = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
@@ -113,6 +113,33 @@ export function eqChunks(request, curve) {
   return chunks;
 }
 
+function decodeCurve(d, start, count) {
+  return {
+    preamp: d.getInt16(start) / 60,
+    bands: Array.from({length: count}, (_, i) => {
+      const offset = start + 2 + 7 * i;
+      return {
+        frequency: d.getUint16(offset), q: d.getUint16(offset + 2) / 4096,
+        type: d.getUint8(offset + 4), gain: d.getInt16(offset + 5) / 60,
+      };
+    }),
+  };
+}
+
+export function validEqualizer(curve) {
+  return validCurve(curve) && curve.bands.length === 10 &&
+    curve.bands.every(b => b.type <= 2 && b.q >= 0.1 && b.q <= 10);
+}
+
+export function equalizer(data) {
+  const d = view(data, reports[17]);
+  const curve = decodeCurve(d, 4, 10);
+  if (d.getUint8(0) !== 1 || d.getUint8(1) > 1 || d.getUint8(2) !== 10 || !validEqualizer(curve)) {
+    throw new Error("USBPods 通用调音报告异常");
+  }
+  return {enabled: Boolean(d.getUint8(1)), error: Boolean(d.getUint8(3)), curve};
+}
+
 export function edge2Eq(data) {
   const d = view(data, reports[15]);
   if (d.getUint8(0) !== 1) throw new Error("不兼容的 EDGE 2 调音报告版本");
@@ -128,16 +155,7 @@ export function edge2Eq(data) {
       presets.some(id => id > 31 && id !== EQ_USER) || (bands && !presets.includes(EQ_USER))) {
     throw new Error("耳机预设列表异常");
   }
-  const curve = bands ? {
-    preamp: d.getInt16(47) / 60,
-    bands: Array.from({length: bands}, (_, i) => {
-      const offset = 49 + 7 * i;
-      return {
-        frequency: d.getUint16(offset), q: d.getUint16(offset + 2) / 4096,
-        type: d.getUint8(offset + 4), gain: d.getInt16(offset + 5) / 60,
-      };
-    }),
-  } : null;
+  const curve = bands ? decodeCurve(d, 47, bands) : null;
   if (curve && !validCurve(curve)) throw new Error("耳机调音参数超出范围");
   return {...header, tuning: {presets, active, curve}};
 }

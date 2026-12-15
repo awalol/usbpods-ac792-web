@@ -43,6 +43,7 @@ export interface StatusReport {
   peer: string;
   edge2State: number;
   edge2Eq: boolean;
+  hasEqualizer: boolean;
 }
 
 export const EQ_USER: 63;
@@ -62,6 +63,13 @@ export interface Edge2Tuning {
   curve: EqCurve | null;
 }
 export function validCurve(curve: unknown): curve is EqCurve;
+export function validEqualizer(curve: unknown): curve is EqCurve;
+export interface EqualizerReport {
+  enabled: boolean;
+  error: boolean;
+  curve: EqCurve;
+}
+export function equalizer(data: ArrayBufferView): EqualizerReport;
 export function encodeCurve(curve: EqCurve): Uint8Array;
 export function eqChunks(request: Uint8Array, curve: EqCurve): Uint8Array[];
 export function edge2Eq(data: ArrayBufferView): {

@@ -1,7 +1,7 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { EQ_USER, validCurve, type Edge2Tuning, type EqBand, type EqCurve } from "../../protocol.mjs";
+import { EQ_USER, validCurve, validEqualizer, type Edge2Tuning, type EqBand, type EqCurve, type EqualizerReport } from "../../protocol.mjs";
 import type { DeviceController } from "../device/deviceController";
-import { loadPresets, updatePresets, type LocalPreset } from "../device/edge2Presets";
+import { loadPresets, updatePresets, type LocalPreset } from "../device/eqPresets";
 import { EDGE2, OP } from "../device/types";
 import { Button, Dialog } from "./M3Controls";
 
@@ -25,7 +25,12 @@ function NumericField({ label, value, min, max, onChange }: {
   );
 }
 
-function CurveEditor({ curve, change }: { curve: EqCurve; change: (curve: EqCurve) => void }) {
+function CurveEditor({ curve, general, change }: {
+  curve: EqCurve;
+  general: boolean;
+  change: (curve: EqCurve) => void;
+}) {
+  const filters = general ? ["峰值", "低架", "高架"] : filterLabels;
   function patchBand(index: number, patch: Partial<EqBand>) {
     const bands = curve.bands.map((band, i) => i === index ? { ...band, ...patch } : band);
     change({ ...curve, bands });
@@ -53,11 +58,11 @@ function CurveEditor({ curve, change }: { curve: EqCurve; change: (curve: EqCurv
             <div className="eq-band" key={i} role="group" aria-label={label}>
               <NumericField label={`${label}频率 (Hz)`} min={20} max={20000} value={band.frequency}
                 onChange={frequency => patchBand(i, { frequency })} />
-              <NumericField label={`${label} Q 值`} min={1 / 4096} max={65535 / 4096} value={band.q}
+              <NumericField label={`${label} Q 值`} min={general ? 0.1 : 1 / 4096} max={general ? 10 : 65535 / 4096} value={band.q}
                 onChange={q => patchBand(i, { q })} />
               <select aria-label={`${label}滤波器`} value={band.type}
                 onChange={event => patchBand(i, { type: Number(event.target.value) })}>
-                {filterLabels.map((text, type) => <option value={type} key={type}>{text}</option>)}
+                {filters.map((text, type) => <option value={type} key={type}>{text}</option>)}
               </select>
               <div className="eq-gain">
                 <input type="range" className="md-slider" min={-12} max={12} step={0.1}
@@ -78,10 +83,13 @@ function CurveEditor({ curve, change }: { curve: EqCurve; change: (curve: EqCurv
 interface Props {
   controller: DeviceController;
   tuning?: Edge2Tuning;
+  equalizer?: EqualizerReport;
   busy: boolean;
 }
 
-export function Edge2TuningPanel({ controller, tuning, busy }: Props) {
+export function TuningPanel({ controller, tuning, equalizer, busy }: Props) {
+  const target = equalizer ? "equalizer" : "edge2";
+  const applyLabel = equalizer ? "应用并启用 EQ" : "应用到耳机";
   const [draft, setDraft] = useState<EqCurve | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
   const [presets, setPresets] = useState<LocalPreset[]>([]);
@@ -91,52 +99,57 @@ export function Edge2TuningPanel({ controller, tuning, busy }: Props) {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [storageError, setStorageError] = useState("");
-  const id = selected ?? tuning?.active;
-  const curve = draft ?? tuning?.curve;
+  const id = equalizer ? EQ_USER : selected ?? tuning?.active;
+  const curve = draft ?? equalizer?.curve ?? tuning?.curve;
   const custom = id === EQ_USER;
-  const editable = validCurve(curve) && curve.bands.length === tuning?.curve?.bands.length;
+  const editable = equalizer ? validEqualizer(curve)
+    : validCurve(curve) && curve.bands.length === tuning?.curve?.bands.length;
   const dirty = selected !== null || draft !== null;
-  const cannotApply = (custom && draft !== null && !editable) || (!dirty && tuning?.active === id);
+  const cannotApply = equalizer ? !editable || (!dirty && equalizer.enabled)
+    : (custom && draft !== null && !editable) || (!dirty && tuning?.active === id);
   const saved = presets.find(item => item.name === savedName);
   const label = name.trim();
 
   useEffect(() => {
     try {
-      setPresets(loadPresets());
+      setPresets(loadPresets(target));
     } catch {
       setStorageError("无法读取此浏览器中的预设，请检查网站存储。");
     }
-  }, []);
+  }, [target]);
 
   async function run(action: number, value = 0, upload?: EqCurve) {
     setError("");
     setMessage("");
     try {
-      await controller.send(OP.EDGE2, action, value, false, "", upload);
+      const op = equalizer ? OP.EQUALIZER : OP.EDGE2;
+      const confirmation = equalizer ? "已启用并保存到 USBPods" : "";
+      await controller.send(op, action, value, !!equalizer, confirmation, upload);
       setSelected(null);
       setDraft(null);
-      setMessage(action === EDGE2.eqRead ? "" : "已回读确认耳机调音");
+      setMessage(!equalizer && action !== EDGE2.eqRead ? "已回读确认耳机调音" : "");
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : String(cause));
     }
   }
 
   useEffect(() => {
+    if (target === "equalizer") return;
     const timer = window.setTimeout(() => void run(EDGE2.eqRead), 0);
     return () => window.clearTimeout(timer);
-  }, [controller]);
+  }, [controller, target]);
 
   function load() {
     if (!saved) return;
-    if (!tuning?.presets.includes(saved.id) ||
-        (saved.curve && saved.curve.bands.length !== tuning.curve?.bands.length)) {
+    if (!equalizer && (!tuning?.presets.includes(saved.id) ||
+        (saved.curve && saved.curve.bands.length !== tuning.curve?.bands.length))) {
       setError("预设与当前耳机的调音段数或模式不匹配");
       return;
     }
     setError("");
     setSelected(saved.id);
     setDraft(saved.curve);
-    setMessage(`已加载「${saved.name}」，点击「应用到耳机」生效`);
+    setMessage(`已加载「${saved.name}」，点击「${applyLabel}」生效`);
   }
 
   function persist() {
@@ -144,7 +157,7 @@ export function Edge2TuningPanel({ controller, tuning, busy }: Props) {
     const deleting = dialog === "delete";
     const key = deleting ? savedName : label;
     try {
-      const next = updatePresets(key, deleting ? null : { name: key, id, curve: custom ? curve ?? null : null });
+      const next = updatePresets(key, deleting ? null : { name: key, id, curve: custom ? curve ?? null : null }, target);
       setPresets(next);
       setSavedName(deleting ? "" : key);
       setStorageError("");
@@ -159,24 +172,24 @@ export function Edge2TuningPanel({ controller, tuning, busy }: Props) {
     <section className="md-card md-card--filled edge2-eq app-stack" aria-label="调音设置">
       <div className="app-row eq-title">
         <div>
-          <h3 className="md-card__title">调音设置</h3>
+          <h3 className="md-card__title">{equalizer ? "十段参数均衡器" : "调音设置"}</h3>
           {tuning && <p className="md-card__subtitle">上次读取 · {presetLabel(tuning.active)}</p>}
         </div>
-        <Button variant="text" icon="sync" disabled={busy} onClick={() => void run(EDGE2.eqRead)}>
+        {!equalizer && <Button variant="text" icon="sync" disabled={busy} onClick={() => void run(EDGE2.eqRead)}>
           {dirty ? "放弃编辑并重读" : "读取调音"}
-        </Button>
+        </Button>}
       </div>
-      {tuning && (
+      {(tuning || equalizer) && (
         <fieldset className="app-stack" disabled={busy}>
           <div className="app-row">
-            <label className="md-field">耳机调音
+            {tuning && <label className="md-field">耳机调音
               <select value={id} onChange={event => {
                 setSelected(Number(event.target.value));
                 setMessage("");
               }}>
                 {tuning.presets.map(preset => <option key={preset} value={preset}>{presetLabel(preset)}</option>)}
               </select>
-            </label>
+            </label>}
             <label className="md-field">本地预设
               <select value={savedName} onChange={event => setSavedName(event.target.value)}>
                 <option value="">{presets.length ? "选择预设" : "暂无预设"}</option>
@@ -186,20 +199,21 @@ export function Edge2TuningPanel({ controller, tuning, busy }: Props) {
             <Button variant="tonal" icon="folder_open" disabled={!saved} onClick={load}>加载预设</Button>
             {saved && <Button variant="text" onClick={() => setDialog("delete")}>删除</Button>}
           </div>
-          {custom && curve && <CurveEditor curve={curve} change={next => {
+          {custom && curve && <CurveEditor curve={curve} general={!!equalizer} change={next => {
             setMessage("");
             setDraft(next);
           }} />}
           {custom && !editable && <p className="edge2-error">
-            {curve ? "请检查频率（20–20000 Hz 整数）、Q（大于 0 且小于 16）、增益（±12 dB）和前级（−24 至 +12 dB）。"
+            {curve ? `请检查频率（20–20000 Hz 整数）、Q（${equalizer ? "0.1–10" : "大于 0 且小于 16"}）、增益（±12 dB）和前级（−24 至 +12 dB）。`
               : "耳机未返回可编辑的自定义曲线，请重新读取调音。"}
           </p>}
           <div className="app-row">
             <Button icon="check" disabled={cannotApply}
               onClick={() => {
-                if (custom && draft) void run(EDGE2.eqWrite, draft.bands.length, draft);
+                if (equalizer && curve) void run(1, curve.bands.length, curve);
+                else if (custom && draft) void run(EDGE2.eqWrite, draft.bands.length, draft);
                 else if (id != null) void run(EDGE2.eqSelect, id);
-              }}>应用到耳机</Button>
+              }}>{applyLabel}</Button>
             <Button variant="outlined" icon="save" disabled={custom && !editable} onClick={() => {
               setName(savedName);
               setDialog("save");

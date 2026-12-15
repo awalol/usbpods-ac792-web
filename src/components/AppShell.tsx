@@ -5,7 +5,7 @@ import type { DeviceState } from "../device/types";
 import { Icon } from "./Icon";
 import { Button, IconButton, SegmentedButton, StatusChip } from "./M3Controls";
 
-export type NavTab = "overview" | "devices" | "audio" | "edge2" | "system";
+export type NavTab = "overview" | "devices" | "audio" | "eq" | "edge2" | "system";
 
 const NAV_ITEMS: ReadonlyArray<{
   id: NavTab;
@@ -15,6 +15,7 @@ const NAV_ITEMS: ReadonlyArray<{
   { id: "overview", label: "概览", icon: "dashboard" },
   { id: "devices", label: "设备", icon: "devices" },
   { id: "audio", label: "编码", icon: "graphic_eq" },
+  { id: "eq", label: "调音", icon: "equalizer" },
   { id: "edge2", label: "EDGE 2", icon: "headphones" },
   { id: "system", label: "设置", icon: "tune" },
 ];

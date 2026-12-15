@@ -275,6 +275,20 @@
   border-color: var(--md-sys-color-error);
 }
 
+.edge2-eq :is(button, input, select) {
+  scroll-margin-block: 96px 112px;
+}
+
+@media (max-width: 840px) {
+  .edge2-eq :is(button, input, select) {
+    scroll-margin-bottom: 184px;
+  }
+
+  .edge2-eq {
+    margin-bottom: 88px;
+  }
+}
+
 .eq-bands {
   display: grid;
   gap: 10px;
@@ -312,7 +326,15 @@
     padding-bottom: 10px;
     border-bottom: 1px solid var(--md-sys-color-outline-variant);
   }
-  .eq-band > input[type="number"] { width: 100%; }
+  .eq-band > input[type="number"] {
+    width: 100%;
+    padding-inline: 4px;
+    appearance: textfield;
+  }
+
+  .eq-band > input[type="number"]::-webkit-inner-spin-button {
+    appearance: none;
+  }
   .eq-band--head span:last-child { display: none; }
   .eq-gain { grid-column: 1 / -1; }
   .eq-gain::before { content: "增益 (dB)"; font: var(--md-sys-typescale-label-medium); }
@@ -682,7 +704,7 @@
     inset-block-end: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     height: 80px;
     padding: 8px 8px env(safe-area-inset-bottom, 8px);
     background-color: var(--md-sys-color-surface-container);
@@ -691,5 +713,9 @@
 
   .md-snackbar-host {
     inset-block-end: 96px;
+  }
+
+  .app-nav-item__pill {
+    max-width: 100%;
   }
 }

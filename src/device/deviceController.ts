@@ -6,6 +6,9 @@ import {
   edge2,
   edge2Eq,
   eqChunks,
+  encodeCurve,
+  equalizer,
+  validEqualizer,
   type EqCurve,
   hidTransport,
   results,
@@ -236,6 +239,8 @@ export class DeviceController {
         next.get(5),
         next.get(6),
       ]);
+      const current = status(r3);
+      const eq = current.hasEqualizer ? equalizer(await next.get(17)) : undefined;
       if (generation !== this.session) return false;
 
       this.patch({
@@ -243,7 +248,8 @@ export class DeviceController {
         transportKind: kind,
         snapshot: {
           version: firmwareVersion,
-          status: status(r3),
+          status: current,
+          equalizer: eq,
           detail: detail(r13),
           slots: slots(r5),
           scan: scan(r6),
@@ -357,15 +363,17 @@ export class DeviceController {
       const r13 = await owner.get(13);
       const r5 = await owner.get(5);
       const r6 = await owner.get(6);
+      const current = status(r3);
+      const eq = current.hasEqualizer ? equalizer(await owner.get(17)) : undefined;
       if (generation !== this.session || !this.state.snapshot) return;
 
       this.failures = 0;
-      const current = status(r3);
       const headset = this.state.snapshot.edge2;
       this.patch({
         snapshot: {
           version: this.state.snapshot.version,
           status: current,
+          equalizer: eq,
           edge2: current.edge2State === 2 && current.peer === headset?.peer ? headset : undefined,
           tuning: current.edge2Eq && current.edge2State === 2 && current.peer === this.state.snapshot.status.peer
             ? this.state.snapshot.tuning : undefined,
@@ -439,15 +447,20 @@ export class DeviceController {
     this.token = (this.token % 65535) + 1;
     const expected = this.token;
     const request = command(op, value, extra, expected, this.sessionTag);
-    if (op === OP.EDGE2 && value >= EDGE2.eqRead) {
-      if (!headset?.edge2Eq) throw new Error("请更新 USBPods 固件以使用耳机调音");
-      if (value === EDGE2.eqWrite) {
-        if (!curve || curve.bands.length !== extra) throw new Error("调音段数不匹配");
-        for (const chunk of eqChunks(request, curve)) {
-          await owner.set(chunk, 16);
-          if (generation !== this.session || headset.peer !== this.state.snapshot?.status.peer) {
-            throw new Error("耳机连接已更换，请重新读取");
-          }
+    if (op === OP.EDGE2 && value >= EDGE2.eqRead && !headset?.edge2Eq) {
+      throw new Error("请更新 USBPods 固件以使用耳机调音");
+    }
+    if (op === OP.EQUALIZER) {
+      if (!headset?.hasEqualizer) throw new Error("请更新 USBPods 固件以使用通用调音");
+      if ((value !== 0 && value !== 1) || !validEqualizer(curve)) throw new Error("通用调音参数超出范围");
+    }
+    if (op === OP.EQUALIZER || (op === OP.EDGE2 && value === EDGE2.eqWrite)) {
+      if (!curve || curve.bands.length !== extra) throw new Error("调音段数不匹配");
+      for (const chunk of eqChunks(request, curve)) {
+        await owner.set(chunk, 16);
+        if (generation !== this.session ||
+            (op === OP.EDGE2 && headset?.peer !== this.state.snapshot?.status.peer)) {
+          throw new Error("设备连接已更换，请重新读取");
         }
       }
     }
@@ -475,6 +488,16 @@ export class DeviceController {
           await this.waitForEdge2(owner, expected, value, headset.peer);
         }
         if (!save || result.revision === result.saved) {
+          if (op === OP.EQUALIZER && curve) {
+            const eq = equalizer(await owner.get(17));
+            const actual = encodeCurve(eq.curve);
+            if (generation !== this.session || !this.state.snapshot ||
+                eq.enabled !== Boolean(value) || encodeCurve(curve).some((b, i) => b !== actual[i])) {
+              throw new Error("通用调音回读不一致，请检查设备配置");
+            }
+            this.patch({snapshot: {...this.state.snapshot, equalizer: eq}});
+            if (eq.error) throw new Error("滤波器初始化失败，当前音频直通");
+          }
           return result;
         }
       }

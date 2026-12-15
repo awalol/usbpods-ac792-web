@@ -2,6 +2,7 @@ import type {
   DetailReport,
   Edge2Report,
   Edge2Tuning,
+  EqualizerReport,
   ScanEntry,
   SlotEntry,
   StatusReport,
@@ -23,6 +24,7 @@ export interface DeviceSnapshot {
   scan: ScanEntry[];
   edge2?: Edge2Report;
   tuning?: Edge2Tuning;
+  equalizer?: EqualizerReport;
 }
 
 export interface Notice {
@@ -68,6 +70,7 @@ export const OP = {
   LHDC_MODE: 54,
   LONG_BUTTON_MODE: 55,
   EDGE2: 56,
+  EQUALIZER: 57,
 } as const;
 
 export const EDGE2 = {
