@@ -14,6 +14,18 @@ function page(controller: DeviceController) {
 }
 
 describe("MOONDROP EDGE 2", () => {
+  it("matches the prompt volume track fill to the reported percentage", async () => {
+    const controller = new DeviceController();
+    await controller.startDemoMode();
+    for (const volume of [0, 64, 100]) {
+      await controller.send(OP.EDGE2, EDGE2.volume, volume);
+      const html = page(controller);
+      expect(html).toContain(`提示音音量 · ${volume}%`);
+      const slider = html.match(/<input[^>]*id="prompt-volume"[^>]*>/)?.[0];
+      expect(slider).toContain(`--slider-percent:${volume}%`);
+    }
+  });
+
   it("decodes padded HID replies and preserves unknown values", () => {
     const data = new Uint8Array(242);
     data.set([14, 1, 0, 0x34, 0x12, 6, 5, 4, 3, 2, 1, 0, 5, 0xff, 101, 1, 0, 1, 0]);
