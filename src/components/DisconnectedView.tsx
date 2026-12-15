@@ -59,7 +59,7 @@ export function DisconnectedView({
           <h2 className="welcome-hero__title">{edge2 ? "MOONDROP EDGE 2" : "连接 USBPods AC7925BE"}</h2>
           <p className="welcome-hero__desc">
             {edge2
-              ? "请将耳机连接到 USBPods，再通过 WebHID 或 WebUSB 读取耳机状态、切换降噪模式和调整提示音。"
+              ? "请将耳机连接到 USBPods，再通过 WebHID 或 WebUSB 调整均衡器、管理调音预设和切换降噪模式。"
               : "通过 WebHID 或 WebUSB 实时配置蓝牙耳机槽位、LDAC / LHDC V5 / SBC 编码偏好、USB 软件音量与硬件按键。配置过程中 USB 音频输出可持续正常播放。"}
           </p>
         </div>

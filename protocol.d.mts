@@ -42,7 +42,35 @@ export interface StatusReport {
   disabled: number;
   peer: string;
   edge2State: number;
+  edge2Eq: boolean;
 }
+
+export const EQ_USER: 63;
+export interface EqBand {
+  frequency: number;
+  q: number;
+  type: number;
+  gain: number;
+}
+export interface EqCurve {
+  preamp: number;
+  bands: EqBand[];
+}
+export interface Edge2Tuning {
+  presets: number[];
+  active: number;
+  curve: EqCurve | null;
+}
+export function validCurve(curve: unknown): curve is EqCurve;
+export function encodeCurve(curve: EqCurve): Uint8Array;
+export function eqChunks(request: Uint8Array, curve: EqCurve): Uint8Array[];
+export function edge2Eq(data: ArrayBufferView): {
+  result: number;
+  token: number;
+  peer: string;
+  action: number;
+  tuning?: Edge2Tuning;
+};
 
 export interface Edge2Report {
   result: number;
@@ -118,7 +146,7 @@ export interface DeviceTransport {
   raw: HIDDevice | USBDevice;
   open(): Promise<void>;
   get(id: number): Promise<DataView>;
-  set(data: Uint8Array): Promise<void>;
+  set(data: Uint8Array, id?: number): Promise<void>;
   close(): Promise<void>;
 }
 

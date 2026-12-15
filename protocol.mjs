@@ -15,7 +15,8 @@ export function ldacBitrateKbps(quality, rate) {
 }
 export const lhdcRates = {1:256,2:400,3:500,4:900,5:1000};
 export const results = ["已执行", "等待执行", "参数错误", "未实现", "设备忙", "请求失败", "蓝牙未就绪"];
-export const reports = {3:40,4:16,5:80,6:126,8:241,12:16,13:64,14:36};
+export const reports = {3:40,4:16,5:80,6:126,8:241,12:16,13:64,14:36,15:147,16:63};
+export const EQ_USER = 63;
 export const reasons = ["", "", "SDK 缺少 AAC Source 协商与 LATM 发送接口",
   "固件构建未启用 LDAC Source",
   "缺少 pi32v2 AAC-ELD 编码库及 Source 接口",
@@ -70,7 +71,75 @@ export function status(data) {
     ldacMode:d.getUint8(19),ldacQuality:d.getUint8(20),
     ldacBackendMask:d.getUint8(21),ldacActiveMode:d.getUint8(22),
     lhdcActiveMode:d.getUint8(23),lhdcMode:d.getUint8(26),lhdcBackendMask:d.getUint8(27),
-    disabled:d.getUint8(30),edge2State:d.getUint8(31),peer:address(d,32)};
+    disabled:d.getUint8(30),edge2State:d.getUint8(31),peer:address(d,32),
+    edge2Eq:d.getUint8(38)===1};
+}
+export function validCurve(curve) {
+  const inRange = (n, min, max) => Number.isFinite(n) && n >= min && n <= max;
+  return inRange(curve?.preamp, -24, 12) && Array.isArray(curve.bands) &&
+    inRange(curve.bands.length, 1, 14) && curve.bands.every(b =>
+      Number.isInteger(b?.frequency) && inRange(b.frequency, 20, 20000) &&
+      inRange(b.q, 1 / 4096, 65535 / 4096) && inRange(b.gain, -12, 12) &&
+      Number.isInteger(b.type) && inRange(b.type, 0, 13));
+}
+
+// GAIA uses big-endian fixed point, including a signed preamp in every chunk.
+export function encodeCurve(curve) {
+  if (!validCurve(curve)) throw new Error("请检查频率、Q 值和增益范围");
+  const bytes = new Uint8Array(2 + 7 * curve.bands.length);
+  const d = new DataView(bytes.buffer);
+  d.setInt16(0, Math.round(curve.preamp * 60));
+  curve.bands.forEach((band, i) => {
+    const offset = 2 + i * 7;
+    d.setUint16(offset, band.frequency);
+    d.setUint16(offset + 2, Math.round(band.q * 4096));
+    d.setUint8(offset + 4, band.type);
+    d.setInt16(offset + 5, Math.round(band.gain * 60));
+  });
+  return bytes;
+}
+
+export function eqChunks(request, curve) {
+  const bytes = encodeCurve(curve);
+  const chunks = [];
+  for (let start = 0; start < curve.bands.length; start += 7) {
+    const chunk = new Uint8Array(reports[16]);
+    chunk.set(request);
+    chunk[3] = start;
+    chunk.set(bytes.subarray(0, 2), 8);
+    chunk.set(bytes.subarray(2 + start * 7, 2 + (start + 7) * 7), 10);
+    chunks.push(chunk);
+  }
+  return chunks;
+}
+
+export function edge2Eq(data) {
+  const d = view(data, reports[15]);
+  if (d.getUint8(0) !== 1) throw new Error("不兼容的 EDGE 2 调音报告版本");
+  const header = {
+    result: d.getUint8(1), token: d.getUint16(2, true), peer: address(d, 4),
+    action: d.getUint8(10),
+  };
+  if (header.result !== 0) return header;
+  const count = d.getUint8(11), active = d.getUint8(45), bands = d.getUint8(46);
+  if (count < 1 || count > 33 || bands > 14) throw new Error("耳机调音参数数量异常");
+  const presets = Array.from({length: count}, (_, i) => d.getUint8(12 + i));
+  if (new Set(presets).size !== count || !presets.includes(active) ||
+      presets.some(id => id > 31 && id !== EQ_USER) || (bands && !presets.includes(EQ_USER))) {
+    throw new Error("耳机预设列表异常");
+  }
+  const curve = bands ? {
+    preamp: d.getInt16(47) / 60,
+    bands: Array.from({length: bands}, (_, i) => {
+      const offset = 49 + 7 * i;
+      return {
+        frequency: d.getUint16(offset), q: d.getUint16(offset + 2) / 4096,
+        type: d.getUint8(offset + 4), gain: d.getInt16(offset + 5) / 60,
+      };
+    }),
+  } : null;
+  if (curve && !validCurve(curve)) throw new Error("耳机调音参数超出范围");
+  return {...header, tuning: {presets, active, curve}};
 }
 export function edge2(data) {
   const d = view(data, reports[14]);
@@ -125,7 +194,7 @@ export function scan(data) {
 export function hidTransport(device) {
   return {raw:device, async open(){if(!device.opened) await device.open()},
     async get(id){return hidPayload(id, await device.receiveFeatureReport(id))},
-    async set(data){await device.sendFeatureReport(2,data)},
+    async set(data,id=2){await device.sendFeatureReport(id,data)},
     async close(){if(device.opened) await device.close()}};
 }
 export function usbTransport(device) {
@@ -140,8 +209,8 @@ export function usbTransport(device) {
     const r=await device.controlTransferIn({requestType:"vendor",recipient:"interface",request:16,value:id,index:itf},reports[id]);
     if(r.status!=="ok"||!r.data) throw new Error("WebUSB 读取失败："+r.status);
     return view(r.data,reports[id]);
-  },async set(data){
-    const r=await device.controlTransferOut({requestType:"vendor",recipient:"interface",request:17,value:2,index:itf},data);
+  },async set(data,id=2){
+    const r=await device.controlTransferOut({requestType:"vendor",recipient:"interface",request:17,value:id,index:itf},data);
     if(r.status!=="ok") throw new Error("WebUSB 写入失败："+r.status);
   },async close(){try{if(itf!==undefined) await device.releaseInterface(itf)}finally{if(device.opened)await device.close()}}};
 }

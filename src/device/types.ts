@@ -1,6 +1,7 @@
 import type {
   DetailReport,
   Edge2Report,
+  Edge2Tuning,
   ScanEntry,
   SlotEntry,
   StatusReport,
@@ -21,6 +22,7 @@ export interface DeviceSnapshot {
   slots: SlotEntry[];
   scan: ScanEntry[];
   edge2?: Edge2Report;
+  tuning?: Edge2Tuning;
 }
 
 export interface Notice {
@@ -71,6 +73,7 @@ export const OP = {
 export const EDGE2 = {
   refresh: 0, mode: 1, prompts: 2, volume: 3,
   wear: 4, dual: 5, ldac: 6, lhdc: 7,
+  eqRead: 8, eqSelect: 9, eqWrite: 10,
 } as const;
 
 export const MEDIA_KEY = {

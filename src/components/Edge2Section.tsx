@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { DeviceController } from "../device/deviceController";
 import { EDGE2, OP, type DeviceSnapshot } from "../device/types";
 import { Icon } from "./Icon";
+import { Edge2TuningPanel } from "./Edge2TuningPanel";
 import { Button, StatusChip, Switch } from "./M3Controls";
 
 interface Props {
@@ -118,7 +119,6 @@ export function Edge2Section({ snapshot, busy, controller, onDevices }: Props) {
         {error && <p role="alert" className="edge2-error">{error}</p>}
       </section>
       {report && !error && (
-        <>
           <section className="md-card md-card--filled app-stack">
             <h3 className="md-card__title">降噪与通透</h3>
             {report.mode == null ? <p className="md-card__subtitle">未读取到有效模式，请刷新状态。</p> : (
@@ -133,6 +133,16 @@ export function Edge2Section({ snapshot, busy, controller, onDevices }: Props) {
               </div>
             )}
           </section>
+      )}
+      {status.edge2Eq ? (
+        <Edge2TuningPanel tuning={snapshot.tuning} controller={controller} busy={disabled} />
+      ) : (
+        <section className="md-card md-card--filled">
+          <h3 className="md-card__title">调音设置</h3>
+          <p className="md-card__subtitle">请更新 USBPods 固件以使用调音设置。</p>
+        </section>
+      )}
+      {report && !error && (
           <div className="app-grid-2">
             <section className="md-card md-card--filled app-stack">
               <h3 className="md-card__title">佩戴与提示音</h3>
@@ -155,7 +165,6 @@ export function Edge2Section({ snapshot, busy, controller, onDevices }: Props) {
               <p className="md-card__subtitle">切换这些选项可能使耳机重连。重新连接后请刷新状态，实际协商结果见「编码」。</p>
             </section>
           </div>
-        </>
       )}
     </div>
   );

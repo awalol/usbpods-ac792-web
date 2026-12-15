@@ -234,6 +234,90 @@
   flex-wrap: wrap;
 }
 
+.edge2-eq fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.eq-title {
+  justify-content: space-between;
+}
+
+.edge2-eq .md-field {
+  flex: 1 1 180px;
+  min-width: 0;
+  font: var(--md-sys-typescale-label-medium);
+}
+
+.edge2-eq fieldset > .app-row {
+  align-items: end;
+}
+
+.edge2-eq :is(input:not([type="range"]), select) {
+  min-height: 40px;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: var(--md-sys-shape-corner-small);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  background: var(--md-sys-color-surface-container-lowest);
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-body-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.edge2-eq input[type="number"] {
+  width: 100px;
+}
+
+.edge2-eq input:invalid {
+  border-color: var(--md-sys-color-error);
+}
+
+.eq-bands {
+  display: grid;
+  gap: 10px;
+  container-type: inline-size;
+}
+
+.eq-band {
+  display: grid;
+  grid-template-columns: 100px 100px 150px 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+.eq-band--head {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-medium);
+}
+
+.eq-gain {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.eq-gain .md-slider {
+  flex: 1;
+  min-width: 0;
+}
+
+@container (max-width: 640px) {
+  .eq-band {
+    grid-template-columns: 1fr 1fr 1.4fr;
+    gap: 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  }
+  .eq-band > input[type="number"] { width: 100%; }
+  .eq-band--head span:last-child { display: none; }
+  .eq-gain { grid-column: 1 / -1; }
+  .eq-gain::before { content: "增益 (dB)"; font: var(--md-sys-typescale-label-medium); }
+}
+
 .edge2-modes {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));

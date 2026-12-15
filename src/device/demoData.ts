@@ -1,4 +1,6 @@
 import {
+  encodeCurve,
+  EQ_USER,
   LHDC_RATE_OP,
   lhdcRates,
   type DeviceTransport,
@@ -65,6 +67,15 @@ export function createDemoTransport(): DeviceTransport {
   const hasEdge2 = () => connected && activeSlot().name === "MOONDROP EDGE 2";
   const headset = new Uint8Array([80, 4, 1, 65, 1, 0, 0, 1, 1]);
   let edgeAction = 0;
+  const presets = [0, 1, 2, 3, 4, EQ_USER];
+  let activePreset: number = EQ_USER;
+  const curve = encodeCurve({
+    preamp: -2,
+    bands: [60, 250, 1000, 4000, 10000].map((frequency, i) => ({
+      frequency, q: 1, type: 0, gain: [2, -1, 0, 1.5, 0][i],
+    })),
+  });
+  let upload: Uint8Array | undefined;
 
   const buildReport = (id: number): DataView => {
     if (id === 12) {
@@ -113,6 +124,7 @@ export function createDemoTransport(): DeviceTransport {
       buf[26] = lhdcMode;
       buf[27] = 3;
       buf[31] = hasEdge2() ? 2 : 1;
+      buf[38] = 1;
       view.setUint16(24, 628, true);
       const kbps = actual === 5 ? lhdcRates[lhdcRate] : actual === 3 ? [990, 660, 330][ldacQuality] : 357;
       view.setUint16(28, connected ? kbps : 0, true);
@@ -174,6 +186,22 @@ export function createDemoTransport(): DeviceTransport {
       return view;
     }
 
+    if (id === 15) {
+      const buf = new Uint8Array(147);
+      buf[0] = 1;
+      buf[1] = hasEdge2() ? lastResult : 6;
+      const view = new DataView(buf.buffer);
+      view.setUint16(2, lastToken, true);
+      buf.set(activeSlot().addr, 4);
+      buf[10] = edgeAction;
+      buf[11] = presets.length;
+      buf.set(presets, 12);
+      buf[45] = activePreset;
+      buf[46] = (curve.length - 2) / 7;
+      buf.set(curve, 47);
+      return view;
+    }
+
     if (id === 14) {
       const buf = new Uint8Array(36);
       buf[0] = 1;
@@ -225,8 +253,12 @@ export function createDemoTransport(): DeviceTransport {
       if (!opened) throw new Error("Demo device is closed");
       return buildReport(id);
     },
-    async set(data: Uint8Array) {
+    async set(data: Uint8Array, id = 2) {
       if (!opened) throw new Error("Demo device is closed");
+      if (id === 16) {
+        upload = data.slice();
+        return;
+      }
       const op = data[0];
       const value = data[1];
       const extra = data[2];
@@ -238,6 +270,14 @@ export function createDemoTransport(): DeviceTransport {
         case OP.EDGE2:
           edgeAction = value;
           if (!hasEdge2()) lastResult = 6;
+          else if (value === EDGE2.eqRead) break;
+          else if (value === EDGE2.eqSelect && presets.includes(extra)) activePreset = extra;
+          else if (value === EDGE2.eqWrite && upload && curve.length === 2 + 7 * extra &&
+                   data.every((byte, i) => byte === upload?.[i])) {
+            curve.set(upload.subarray(8, 8 + curve.length));
+            upload = undefined;
+            activePreset = EQ_USER;
+          }
           else if (value > EDGE2.lhdc || extra > [0, 4, 1, 100, 1, 1, 1, 1][value]) lastResult = 2;
           else if (value !== EDGE2.refresh) headset[value] = extra;
           break;

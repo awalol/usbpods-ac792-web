@@ -4,6 +4,9 @@ import {
   command,
   detail,
   edge2,
+  edge2Eq,
+  eqChunks,
+  type EqCurve,
   hidTransport,
   results,
   scan,
@@ -16,7 +19,7 @@ import {
   type DeviceTransport,
 } from "../../protocol.mjs";
 import { createDemoTransport } from "./demoData";
-import { OP, type DeviceState, type TransportKind } from "./types";
+import { EDGE2, OP, type DeviceState, type TransportKind } from "./types";
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -364,6 +367,8 @@ export class DeviceController {
           version: this.state.snapshot.version,
           status: current,
           edge2: current.edge2State === 2 && current.peer === headset?.peer ? headset : undefined,
+          tuning: current.edge2Eq && current.edge2State === 2 && current.peer === this.state.snapshot.status.peer
+            ? this.state.snapshot.tuning : undefined,
           detail: detail(r13),
           slots: slots(r5),
           scan: scan(r6),
@@ -381,10 +386,11 @@ export class DeviceController {
 
   private async waitForEdge2(owner: DeviceTransport, token: number, action: number, peer: string) {
     // Opening RFCOMM and reading optional features can take several seconds.
-    const deadline = Date.now() + 15000;
+    const tuning = action >= EDGE2.eqRead;
+    const deadline = Date.now() + (tuning ? 25000 : 15000);
     const generation = this.session;
     while (Date.now() < deadline && generation === this.session) {
-      const reply = edge2(await owner.get(14));
+      const reply = tuning ? edge2Eq(await owner.get(15)) : edge2(await owner.get(14));
       const snapshot = this.state.snapshot;
       if (generation !== this.session || snapshot?.status.peer !== peer ||
           snapshot.status.edge2State !== 2 || reply.peer !== peer) {
@@ -394,6 +400,16 @@ export class DeviceController {
         throw new Error("EDGE 2 操作已被其他请求替换，请重新读取");
       }
       if (reply.result !== 1) {
+        if (tuning) {
+          if (reply.result !== 0 || !("tuning" in reply) || !reply.tuning) {
+            throw new Error(action === EDGE2.eqRead
+              ? "未读到耳机调音配置，请重新读取"
+              : "耳机未确认调音设置，请重新读取后检查");
+          }
+          this.patch({ snapshot: { ...snapshot, tuning: reply.tuning } });
+          return;
+        }
+        if (!("battery" in reply)) throw new Error("耳机报告类型错误");
         this.patch({ snapshot: { ...snapshot, edge2: reply.result === 0 ? reply : undefined } });
         if (reply.result !== 0) {
           throw new Error("未能确认 EDGE 2 设置，请关闭手机端水月雨应用后重新读取");
@@ -410,6 +426,7 @@ export class DeviceController {
     value = 0,
     extra = 0,
     save = false,
+    curve?: EqCurve,
   ): Promise<DetailReport | { submitted: true }> {
     const owner = this.transport;
     const generation = this.session;
@@ -422,6 +439,18 @@ export class DeviceController {
     this.token = (this.token % 65535) + 1;
     const expected = this.token;
     const request = command(op, value, extra, expected, this.sessionTag);
+    if (op === OP.EDGE2 && value >= EDGE2.eqRead) {
+      if (!headset?.edge2Eq) throw new Error("请更新 USBPods 固件以使用耳机调音");
+      if (value === EDGE2.eqWrite) {
+        if (!curve || curve.bands.length !== extra) throw new Error("调音段数不匹配");
+        for (const chunk of eqChunks(request, curve)) {
+          await owner.set(chunk, 16);
+          if (generation !== this.session || headset.peer !== this.state.snapshot?.status.peer) {
+            throw new Error("耳机连接已更换，请重新读取");
+          }
+        }
+      }
+    }
     await owner.set(request);
 
     const deadline = Date.now() + this.opts.transactTimeoutMs;
@@ -463,6 +492,7 @@ export class DeviceController {
     extra = 0,
     save = false,
     successText?: string,
+    curve?: EqCurve,
   ): Promise<DetailReport | { submitted: true }> {
     const generation = this.session;
     const requestedPeer = this.state.snapshot?.status.peer;
@@ -477,7 +507,7 @@ export class DeviceController {
         }
         this.patch({ busy: true });
         try {
-          const r = await this.transact(op, value, extra, save);
+          const r = await this.transact(op, value, extra, save, curve);
           const msg =
             successText ??
             (save
