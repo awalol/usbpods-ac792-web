@@ -4,6 +4,34 @@ import { SystemSection } from "../src/components/SystemSection";
 import { createDemoTransport } from "../src/device/demoData";
 import { DeviceController } from "../src/device/deviceController";
 import { OP } from "../src/device/types";
+import { status } from "../protocol.mjs";
+
+it("reads fixed power levels and auto, hiding the control on older firmware", async () => {
+  const controller = new DeviceController({ transactStepMs: 5 });
+  await controller.attach(createDemoTransport(), "demo");
+  try {
+    const snapshot = () => controller.getState().snapshot!;
+    const render = (txPower: number | null) => renderToStaticMarkup(
+      <SystemSection controller={controller} busy={false} demo
+        snapshot={{ ...snapshot(), status: { ...snapshot().status, txPower } }} />,
+    );
+    expect(snapshot().status.txPower).toBe(255);
+    for (const level of [0, 10, 4, 255]) {
+      await controller.send(OP.TX_POWER, level, 0, true);
+      expect(snapshot().status.txPower).toBe(level);
+      expect(snapshot().detail.saved).toBe(snapshot().detail.revision);
+      expect(render(level)).toContain(`value="${level}" selected=""`);
+    }
+    await expect(controller.send(OP.TX_POWER, 11)).rejects.toThrow("参数错误");
+    const report = new Uint8Array(40);
+    for (const code of [0, 12, 254]) {
+      report[16] = code;
+      expect(render(status(report).txPower)).not.toContain("tx-power-select");
+    }
+  } finally {
+    await controller.disconnect();
+  }
+});
 
 it("keeps short and long actions independent and hides unsupported choices on old firmware", async () => {
   const controller = new DeviceController({ transactStepMs: 5 });
