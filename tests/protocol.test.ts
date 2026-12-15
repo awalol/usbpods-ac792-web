@@ -15,6 +15,17 @@ import {
 } from "../protocol.mjs";
 
 describe("AC7925BE wire protocol", () => {
+  it("only shows valid battery percentages from the connected headset", () => {
+    const report = new Uint8Array(40);
+    report[1] = 1;
+    for (const percent of [0, 10, 70, 100, 101, 255]) {
+      report[8] = percent;
+      expect(status(report).batteryPercent).toBe(percent <= 100 ? percent : null);
+    }
+    report[1] = 0;
+    report[8] = 80;
+    expect(status(report).batteryPercent).toBeNull();
+  });
   it("labels LDAC quality rates for each supported sampling rate", () => {
     expect([0,1,2].map(q=>ldacBitrateKbps(q,44100))).toEqual([909,606,303]);
     expect([0,1,2].map(q=>ldacBitrateKbps(q,48000))).toEqual([990,660,330]);
