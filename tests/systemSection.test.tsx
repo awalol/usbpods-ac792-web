@@ -6,6 +6,36 @@ import { DeviceController } from "../src/device/deviceController";
 import { OP } from "../src/device/types";
 import { status } from "../protocol.mjs";
 
+it("switches antennas, saves the selection and hides it on legacy firmware", async () => {
+  const controller = new DeviceController({ transactStepMs: 5 });
+  await controller.attach(createDemoTransport(), "demo");
+  try {
+    const snapshot = () => controller.getState().snapshot!;
+    expect(snapshot().status.rfSwitch).toBe(0);
+    await controller.send(OP.TX_POWER, 7, 0, true);
+    for (const antenna of [1, 0]) {
+      await controller.send(OP.RF_SWITCH, antenna, 0, true);
+      expect(snapshot().status.rfSwitch).toBe(antenna);
+      expect(snapshot().status.txPower).toBe(7);
+      expect(snapshot().detail.saved).toBe(snapshot().detail.revision);
+    }
+    await expect(controller.send(OP.RF_SWITCH, 2)).rejects.toThrow("参数错误");
+    const report = new Uint8Array(40);
+    for (const [code, expected] of [[0, null], [1, 0], [2, 1], [3, null]]) {
+      report[4] = code!;
+      const rfSwitch = status(report).rfSwitch;
+      expect(rfSwitch).toBe(expected);
+      const html = renderToStaticMarkup(
+        <SystemSection controller={controller} busy={false} demo
+          snapshot={{ ...snapshot(), status: { ...snapshot().status, rfSwitch } }} />,
+      );
+      expect(html.includes('aria-label="蓝牙天线"')).toBe(expected !== null);
+    }
+  } finally {
+    await controller.disconnect();
+  }
+});
+
 it("reads fixed power levels and auto, hiding the control on older firmware", async () => {
   const controller = new DeviceController({ transactStepMs: 5 });
   await controller.attach(createDemoTransport(), "demo");
