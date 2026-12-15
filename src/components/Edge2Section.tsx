@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { DeviceController } from "../device/deviceController";
 import { EDGE2, OP, type DeviceSnapshot } from "../device/types";
 import { Icon } from "./Icon";
@@ -30,6 +30,7 @@ function PromptVolume({ volume, disabled, save }: {
     <div className="app-stack">
       <label htmlFor="prompt-volume" className="md-list-item__headline">提示音音量 · {draft}%</label>
       <input id="prompt-volume" className="md-slider" type="range" value={draft}
+        style={{ "--slider-percent": `${draft}%` } as CSSProperties}
         disabled={disabled} onChange={(event) => setDraft(event.target.valueAsNumber)} />
       <div className="app-row">
         <Button variant="tonal" disabled={disabled || draft === volume} onClick={() => save(draft)}>
