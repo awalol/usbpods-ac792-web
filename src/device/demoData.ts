@@ -3,7 +3,7 @@ import {
   lhdcRates,
   type DeviceTransport,
 } from "../../protocol.mjs";
-import { OP } from "./types";
+import { EDGE2, OP } from "./types";
 
 interface DemoSlot {
   valid: boolean;
@@ -62,6 +62,9 @@ export function createDemoTransport(): DeviceTransport {
   ];
 
   const activeSlot = () => slotData[slot - 1];
+  const hasEdge2 = () => connected && activeSlot().name === "MOONDROP EDGE 2";
+  const headset = new Uint8Array([80, 4, 1, 65, 1, 0, 0, 1, 1]);
+  let edgeAction = 0;
 
   const buildReport = (id: number): DataView => {
     if (id === 12) {
@@ -109,6 +112,7 @@ export function createDemoTransport(): DeviceTransport {
       buf[23] = actual === 5 && connected ? lhdcMode + 1 : 0;
       buf[26] = lhdcMode;
       buf[27] = 3;
+      buf[31] = hasEdge2() ? 2 : 1;
       view.setUint16(24, 628, true);
       const kbps = actual === 5 ? lhdcRates[lhdcRate] : actual === 3 ? [990, 660, 330][ldacQuality] : 357;
       view.setUint16(28, connected ? kbps : 0, true);
@@ -170,6 +174,19 @@ export function createDemoTransport(): DeviceTransport {
       return view;
     }
 
+    if (id === 14) {
+      const buf = new Uint8Array(36);
+      buf[0] = 1;
+      buf[1] = hasEdge2() ? lastResult : 6;
+      const view = new DataView(buf.buffer);
+      view.setUint16(2, lastToken, true);
+      buf.set(activeSlot().addr, 4);
+      buf.set(headset, 10);
+      writeString(buf, 19, 16, "1.2.5");
+      buf[35] = edgeAction;
+      return view;
+    }
+
     if (id === 5) {
       const buf = new Uint8Array(80);
       buf[0] = slot;
@@ -218,6 +235,12 @@ export function createDemoTransport(): DeviceTransport {
       lastResult = 0;
 
       switch (op) {
+        case OP.EDGE2:
+          edgeAction = value;
+          if (!hasEdge2()) lastResult = 6;
+          else if (value > EDGE2.lhdc || extra > [0, 4, 1, 100, 1, 1, 1, 1][value]) lastResult = 2;
+          else if (value !== EDGE2.refresh) headset[value] = extra;
+          break;
         case OP.CONNECT:
           connected = activeSlot().valid;
           scanning = false;

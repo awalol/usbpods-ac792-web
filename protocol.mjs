@@ -15,7 +15,7 @@ export function ldacBitrateKbps(quality, rate) {
 }
 export const lhdcRates = {1:256,2:400,3:500,4:900,5:1000};
 export const results = ["已执行", "等待执行", "参数错误", "未实现", "设备忙", "请求失败", "蓝牙未就绪"];
-export const reports = {3:40,4:16,5:80,6:126,8:241,12:16,13:64};
+export const reports = {3:40,4:16,5:80,6:126,8:241,12:16,13:64,14:36};
 export const reasons = ["", "", "SDK 缺少 AAC Source 协商与 LATM 发送接口",
   "固件构建未启用 LDAC Source",
   "缺少 pi32v2 AAC-ELD 编码库及 Source 接口",
@@ -70,7 +70,22 @@ export function status(data) {
     ldacMode:d.getUint8(19),ldacQuality:d.getUint8(20),
     ldacBackendMask:d.getUint8(21),ldacActiveMode:d.getUint8(22),
     lhdcActiveMode:d.getUint8(23),lhdcMode:d.getUint8(26),lhdcBackendMask:d.getUint8(27),
-    disabled:d.getUint8(30),peer:address(d,32)};
+    disabled:d.getUint8(30),edge2State:d.getUint8(31),peer:address(d,32)};
+}
+export function edge2(data) {
+  const d = view(data, reports[14]);
+  if (d.getUint8(0) !== 1) throw new Error("不兼容的 EDGE 2 报告版本");
+  const value = (offset, max) => {
+    const n = d.getUint8(offset);
+    return n <= max ? n : null;
+  };
+  return {
+    result: d.getUint8(1), token: d.getUint16(2, true), peer: address(d, 4),
+    battery: value(10, 100), mode: value(11, 4), prompts: value(12, 1),
+    volume: value(13, 100), wear: value(14, 1), dual: value(15, 1),
+    ldac: value(16, 1), lhdc: value(17, 1), firmware: text(d, 19, 16),
+    action: d.getUint8(35),
+  };
 }
 export function detail(data) {
   const d=view(data,64);

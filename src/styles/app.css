@@ -230,6 +230,45 @@
   gap: 10px;
 }
 
+.edge2-header {
+  flex-wrap: wrap;
+}
+
+.edge2-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 10px;
+}
+
+.edge2-modes button {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 16px 4px;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-label-large);
+  cursor: pointer;
+}
+
+.edge2-modes button[aria-pressed="true"] {
+  background: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.edge2-modes button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.edge2-error {
+  margin: 16px 0 0;
+  color: var(--md-sys-color-error);
+  font: var(--md-sys-typescale-body-medium);
+}
+
 /* ---------- Disconnected Hero ---------- */
 .welcome-stage {
   max-width: 720px;
@@ -559,7 +598,7 @@
     inset-block-end: 0;
     z-index: 50;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(5, 1fr);
     height: 80px;
     padding: 8px 8px env(safe-area-inset-bottom, 8px);
     background-color: var(--md-sys-color-surface-container);

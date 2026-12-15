@@ -41,7 +41,25 @@ export interface StatusReport {
   lhdcActiveMode: number;
   disabled: number;
   peer: string;
+  edge2State: number;
 }
+
+export interface Edge2Report {
+  result: number;
+  token: number;
+  peer: string;
+  battery: number | null;
+  mode: number | null;
+  prompts: number | null;
+  volume: number | null;
+  wear: number | null;
+  dual: number | null;
+  ldac: number | null;
+  lhdc: number | null;
+  firmware: string;
+  action: number;
+}
+export function edge2(data: ArrayBufferView): Edge2Report;
 
 export function temperatureDeviceId(data: DataView | Uint8Array): string | null;
 

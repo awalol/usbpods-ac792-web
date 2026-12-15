@@ -3,6 +3,7 @@ import {
   VID,
   command,
   detail,
+  edge2,
   hidTransport,
   results,
   scan,
@@ -356,10 +357,13 @@ export class DeviceController {
       if (generation !== this.session || !this.state.snapshot) return;
 
       this.failures = 0;
+      const current = status(r3);
+      const headset = this.state.snapshot.edge2;
       this.patch({
         snapshot: {
           version: this.state.snapshot.version,
-          status: status(r3),
+          status: current,
+          edge2: current.edge2State === 2 && current.peer === headset?.peer ? headset : undefined,
           detail: detail(r13),
           slots: slots(r5),
           scan: scan(r6),
@@ -375,6 +379,32 @@ export class DeviceController {
     }
   }
 
+  private async waitForEdge2(owner: DeviceTransport, token: number, action: number, peer: string) {
+    // Opening RFCOMM and reading optional features can take several seconds.
+    const deadline = Date.now() + 15000;
+    const generation = this.session;
+    while (Date.now() < deadline && generation === this.session) {
+      const reply = edge2(await owner.get(14));
+      const snapshot = this.state.snapshot;
+      if (generation !== this.session || snapshot?.status.peer !== peer ||
+          snapshot.status.edge2State !== 2 || reply.peer !== peer) {
+        throw new Error("EDGE 2 连接已更换，请重新读取");
+      }
+      if (reply.token !== token || reply.action !== action) {
+        throw new Error("EDGE 2 操作已被其他请求替换，请重新读取");
+      }
+      if (reply.result !== 1) {
+        this.patch({ snapshot: { ...snapshot, edge2: reply.result === 0 ? reply : undefined } });
+        if (reply.result !== 0) {
+          throw new Error("未能确认 EDGE 2 设置，请关闭手机端水月雨应用后重新读取");
+        }
+        return;
+      }
+      await wait(this.opts.transactStepMs);
+    }
+    throw new Error("EDGE 2 回读超时，请重新读取");
+  }
+
   private async transact(
     op: number,
     value = 0,
@@ -384,6 +414,10 @@ export class DeviceController {
     const owner = this.transport;
     const generation = this.session;
     if (!owner) throw new Error("配置设备已断开");
+    const headset = this.state.snapshot?.status;
+    if (op === OP.EDGE2 && headset?.edge2State !== 2) {
+      throw new Error("请先连接 MOONDROP EDGE 2 并检查 USBPods 固件版本");
+    }
 
     this.token = (this.token % 65535) + 1;
     const expected = this.token;
@@ -403,9 +437,13 @@ export class DeviceController {
         if (op === OP.UPGRADE) return { submitted: true };
         throw err;
       }
+      if (generation !== this.session && op === OP.EDGE2) throw new Error("配置连接已更换");
       if (result.token === expected && result.op === op && result.result !== 1) {
         if (result.result !== 0) {
           throw new Error(`${results[result.result] || "未知错误"} · command ${op}`);
+        }
+        if (op === OP.EDGE2 && headset) {
+          await this.waitForEdge2(owner, expected, value, headset.peer);
         }
         if (!save || result.revision === result.saved) {
           return result;
@@ -427,11 +465,15 @@ export class DeviceController {
     successText?: string,
   ): Promise<DetailReport | { submitted: true }> {
     const generation = this.session;
+    const requestedPeer = this.state.snapshot?.status.peer;
     const job = this.chain
       .catch(() => {})
       .then(async () => {
         if (this.session !== generation) {
           throw new Error("设备连接已更换");
+        }
+        if (op === OP.EDGE2 && requestedPeer !== this.state.snapshot?.status.peer) {
+          throw new Error("耳机已更换，请重新读取");
         }
         this.patch({ busy: true });
         try {
@@ -443,7 +485,7 @@ export class DeviceController {
               : op === OP.UPGRADE
                 ? "升级请求已提交"
                 : `命令 ${op} 已执行`);
-          this.notify(msg, "info");
+          if (generation === this.session && msg) this.notify(msg, "info");
           return r;
         } finally {
           if (generation === this.session) {

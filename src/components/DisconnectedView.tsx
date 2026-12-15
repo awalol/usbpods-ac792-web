@@ -4,6 +4,7 @@ import { Button, LinearProgress } from "./M3Controls";
 
 interface DisconnectedViewProps {
   state: DeviceState;
+  edge2?: boolean;
   onConnectHid: () => void;
   onConnectUsb: () => void;
   onStartDemo: () => void;
@@ -11,6 +12,7 @@ interface DisconnectedViewProps {
 
 export function DisconnectedView({
   state,
+  edge2,
   onConnectHid,
   onConnectUsb,
   onStartDemo,
@@ -50,14 +52,15 @@ export function DisconnectedView({
 
       <section className="welcome-hero">
         <div className="welcome-hero__emblem">
-          <Icon name="bluetooth_audio" size="lg" filled />
+          <Icon name={edge2 ? "headphones" : "bluetooth_audio"} size="lg" filled />
         </div>
 
         <div>
-          <h2 className="welcome-hero__title">连接 USBPods AC7925BE</h2>
+          <h2 className="welcome-hero__title">{edge2 ? "MOONDROP EDGE 2" : "连接 USBPods AC7925BE"}</h2>
           <p className="welcome-hero__desc">
-            通过 WebHID 或 WebUSB 实时配置蓝牙耳机槽位、LDAC / LHDC V5 / SBC
-            编码偏好、USB 软件音量与硬件按键。配置过程中 USB 音频输出可持续正常播放。
+            {edge2
+              ? "请将耳机连接到 USBPods，再通过 WebHID 或 WebUSB 读取耳机状态、切换降噪模式和调整提示音。"
+              : "通过 WebHID 或 WebUSB 实时配置蓝牙耳机槽位、LDAC / LHDC V5 / SBC 编码偏好、USB 软件音量与硬件按键。配置过程中 USB 音频输出可持续正常播放。"}
           </p>
         </div>
 
