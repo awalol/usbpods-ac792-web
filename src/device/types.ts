@@ -72,6 +72,7 @@ export const OP = {
   EDGE2: 56,
   EQUALIZER: 57,
   TX_POWER: 58,
+  RF_SWITCH: 59,
 } as const;
 
 export const EDGE2 = {

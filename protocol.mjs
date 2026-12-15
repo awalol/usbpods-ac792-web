@@ -68,6 +68,7 @@ export function status(data) {
     power >= 1 && power <= TX_POWER_MAX + 1 ? power - 1 : null;
   return {connected:!!(f&1),streaming:!!(f&2),connecting:!!(f&4),scanning:!!(f&32),
     slot:d.getUint8(3),codec:d.getUint8(7),boot:!!(us&1),uac:us&4?1:2,
+    rfSwitch:d.getUint8(4)===1 ? 0 : d.getUint8(4)===2 ? 1 : null,
     batteryPercent:(f&1) && battery<=100 ? battery : null,
     usbRate:usbFormat&0xfffff,usbBits:usbFormat>>>20,
     coreTemperatureSensorMv:d.getUint16(24,true)||null,

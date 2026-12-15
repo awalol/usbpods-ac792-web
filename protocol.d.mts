@@ -33,6 +33,7 @@ export interface StatusReport {
   mode: number;
   volume: number;
   txPower: number | null;
+  rfSwitch: number | null;
   button: number;
   longButton: number;
   ldacMode: number;

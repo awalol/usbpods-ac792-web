@@ -153,6 +153,31 @@ export function SystemSection({
             />
           </div>
 
+          {d.rfSwitch !== null && (
+            <div className="md-list-item" style={{ flexWrap: "wrap" }}>
+              <div className="md-list-item__content">
+                <div className="md-list-item__headline">蓝牙天线</div>
+                <div className="md-list-item__supporting">
+                  PA14 控制射频开关。外置天线为低电平，内置天线为高电平。
+                </div>
+              </div>
+              <SegmentedButton<number>
+                ariaLabel="蓝牙天线"
+                value={d.rfSwitch}
+                disabled={busy || !(x.flags & 64)}
+                options={[
+                  { value: 0, label: "外置天线" },
+                  { value: 1, label: "内置天线" },
+                ]}
+                onChange={(antenna) => {
+                  void controller.send(OP.RF_SWITCH, antenna, 0, true,
+                    antenna ? "已切换至内置天线并保存" : "已切换至外置天线并保存",
+                  );
+                }}
+              />
+            </div>
+          )}
+
           {d.txPower !== null && (
             <div className="md-list-item" style={{ flexWrap: "wrap" }}>
               <div className="md-list-item__content">

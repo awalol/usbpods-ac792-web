@@ -35,6 +35,7 @@ export function createDemoTransport(): DeviceTransport {
   let connMode = 1;
   let volume = 72;
   let txPower = TX_POWER_AUTO;
+  let rfSwitch = 0;
   let buttonMode = 3;
   let longButtonMode = 1;
   let preference = 5;
@@ -118,6 +119,7 @@ export function createDemoTransport(): DeviceTransport {
         (scanning ? 32 : 0);
       buf[2] = 127;
       buf[3] = slot;
+      buf[4] = rfSwitch + 1;
       buf[7] = connected ? actual : 0;
       buf[8] = connected ? 80 : 0xff;
       buf[9] = (boot ? 1 : 0) | 16 | 4 | 64; // UAC1
@@ -408,6 +410,15 @@ export function createDemoTransport(): DeviceTransport {
             lastResult = 2;
           } else if (txPower !== value) {
             txPower = value;
+            revision++;
+            saved = revision;
+          }
+          break;
+        case OP.RF_SWITCH:
+          if (value > 1) {
+            lastResult = 2;
+          } else if (rfSwitch !== value) {
+            rfSwitch = value;
             revision++;
             saved = revision;
           }
