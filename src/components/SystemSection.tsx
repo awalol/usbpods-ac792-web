@@ -156,25 +156,31 @@ export function SystemSection({
           {d.rfSwitch !== null && (
             <div className="md-list-item" style={{ flexWrap: "wrap" }}>
               <div className="md-list-item__content">
-                <div className="md-list-item__headline">蓝牙天线</div>
+                <label className="md-list-item__headline" htmlFor="rf-switch-select">
+                  蓝牙天线
+                </label>
                 <div className="md-list-item__supporting">
                   PA14 控制射频开关。外置天线为低电平，内置天线为高电平。
                 </div>
               </div>
-              <SegmentedButton<number>
-                ariaLabel="蓝牙天线"
-                value={d.rfSwitch}
-                disabled={busy || !(x.flags & 64)}
-                options={[
-                  { value: 0, label: "外置天线" },
-                  { value: 1, label: "内置天线" },
-                ]}
-                onChange={(antenna) => {
-                  void controller.send(OP.RF_SWITCH, antenna, 0, true,
-                    antenna ? "已切换至内置天线并保存" : "已切换至外置天线并保存",
-                  );
-                }}
-              />
+              <div className="md-select-wrap" style={{ width: 260, maxWidth: "100%" }}>
+                <select
+                  id="rf-switch-select"
+                  className="md-select"
+                  value={d.rfSwitch}
+                  disabled={busy || !(x.flags & 64)}
+                  onChange={(event) => {
+                    const antenna = Number(event.target.value);
+                    void controller.send(OP.RF_SWITCH, antenna, 0, true,
+                      antenna ? "已切换至内置天线并保存" : "已切换至外置天线并保存",
+                    );
+                  }}
+                >
+                  <option value={0}>外置天线</option>
+                  <option value={1}>内置天线</option>
+                </select>
+                <Icon name="expand_more" className="md-select-wrap__chevron" />
+              </div>
             </div>
           )}
 
