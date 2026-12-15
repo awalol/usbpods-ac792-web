@@ -4,7 +4,7 @@ import {
 } from "../protocol.mjs";
 import { createDemoTransport } from "../src/device/demoData";
 import { DeviceController } from "../src/device/deviceController";
-import { loadPresets, updatePresets } from "../src/device/edge2Presets";
+import { loadPresets, updatePresets } from "../src/device/eqPresets";
 import { EDGE2, OP } from "../src/device/types";
 
 const curve = {
