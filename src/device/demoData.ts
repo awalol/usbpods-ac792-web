@@ -94,7 +94,7 @@ export function createDemoTransport(): DeviceTransport {
       buf[2] = 127;
       buf[3] = slot;
       buf[7] = connected ? actual : 0;
-      buf[8] = 0xff;
+      buf[8] = connected ? 80 : 0xff;
       buf[9] = (boot ? 1 : 0) | 16 | 4 | 64; // UAC1
       buf[10] = connMode;
       buf[11] = volume;

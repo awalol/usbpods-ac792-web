@@ -19,6 +19,18 @@ interface OverviewSectionProps {
   onNavigate: (tab: NavTab) => void;
 }
 
+function HeadsetBattery({ percent }: { percent: number | null }) {
+  if (percent === null) {
+    return <StatusChip icon="battery_unknown">电量未上报</StatusChip>;
+  }
+  const icon = percent === 100 ? "battery_full" : `battery_${Math.floor(percent * 7 / 100)}_bar`;
+  return (
+    <StatusChip icon={icon} tone={percent <= 20 ? "error" : "default"}>
+      耳机电量 {percent}%
+    </StatusChip>
+  );
+}
+
 export function OverviewSection({
   snapshot,
   busy,
@@ -63,6 +75,7 @@ export function OverviewSection({
                 <StatusChip icon={conn.icon} tone={statusChipTone}>
                   {conn.label}
                 </StatusChip>
+                {d.connected && <HeadsetBattery percent={d.batteryPercent} />}
                 <StatusChip icon="looks_one" tone="selected">
                   默认槽 {d.slot}
                 </StatusChip>

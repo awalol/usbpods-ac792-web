@@ -22,6 +22,7 @@ export interface StatusReport {
   scanning: boolean;
   slot: number;
   codec: number;
+  batteryPercent: number | null;
   boot: boolean;
   uac: 1 | 2;
   usbRate: number;
